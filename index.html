@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Serena Pronóstico 3D</title>
+<style>
+html,body{margin:0;height:100%;background:#070b14;color:#e8eefc;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+*{box-sizing:border-box;min-width:0}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#top{position:fixed;left:0;right:0;top:0;padding:10px 12px 18px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;background:linear-gradient(#070b14f2,#070b1400)}
+h1{font-size:16px;margin:0}
+.sub{font-size:12px;opacity:.7}
+#leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;justify-content:flex-end;max-width:60%}
+#leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#bot{position:fixed;left:0;right:0;bottom:0;padding:18px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#070b1400,#070b14f5 22%)}
+#when{font-weight:600;margin-bottom:6px;font-size:15px}
+#info{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.k{background:#111a2ccc;border-radius:8px;padding:5px 8px}
+.k b{display:block;font-size:17px;white-space:nowrap}
+.k span{font-size:11px;opacity:.7}
+input[type=range]{width:100%;height:34px;accent-color:#28c8ff}
+#views{display:flex;gap:6px}
+button{flex:1;background:#18243d;color:#e8eefc;border:0;border-radius:8px;padding:10px 6px;font:inherit;min-height:42px}
+button.on{background:#28c8ff;color:#06101e;font-weight:600}
+#msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#070b14}
+#msg[hidden]{display:none}
+/* tira con todas las horas de cada día */
+#hours{display:flex;overflow-x:auto;gap:10px;margin:2px 0 8px;padding-bottom:4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.dg{flex:none}
+.dg>div{font-size:11px;font-weight:600;opacity:.8;margin:0 0 3px 2px;position:sticky;left:0;width:max-content;white-space:nowrap}
+.dg>p{display:flex;gap:2px;margin:0}
+.hc{flex:none;width:34px;min-height:0;padding:3px 0 4px;border-radius:6px;background:#111a2c;font-size:12px;line-height:1.15;text-align:center;border-bottom:3px solid transparent}
+.hc small{display:block;font-size:10px;opacity:.75}
+.hc.nt{background:#0b1220}
+.hc.now{outline:1px solid #ffffff99}
+.hc.on{background:#28c8ff;color:#06101e;font-weight:600}
+.hc.on small{opacity:1}
+/* panel Satélite: imagen GOES-19 de la NASA alrededor de la ciudad */
+#satPan{position:fixed;inset:0;z-index:20;background:#070b14;display:flex;flex-direction:column}
+#satPan[hidden]{display:none}
+#satBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid #223}
+#satBar b{flex:1;font-size:15px;min-width:180px}
+#satBar button{flex:none;min-height:34px;padding:6px 12px}
+#satBody{flex:1;overflow:auto;display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start;padding:12px}
+#satCv{width:min(94vw,calc(100vh - 150px),640px);aspect-ratio:1;border-radius:10px;background:#000;image-rendering:auto}
+#satInfo{width:min(94vw,340px);font-size:14px;line-height:1.45}
+#satInfo .st{font-size:18px;font-weight:700;padding:8px 12px;border-radius:10px;margin-bottom:8px}
+#satInfo .ok{background:#14532d}#satInfo .nb{background:#334155}#satInfo .al{background:#92400e}#satInfo .tm{background:#991b1b}
+#satInfo p{margin:6px 0}#satInfo small{opacity:.7}
+#satLeg{height:12px;border-radius:4px;margin:4px 0 2px;background:linear-gradient(90deg,#202020,#8a8a8a 38%,#e6e6e6 50%,#00c8ff 58%,#0050ff 66%,#ffe600 74%,#ff7a00 82%,#ff0000 90%,#ff00ff)}
+#satLegT{display:flex;justify-content:space-between;font-size:10px;opacity:.75}
+/* celular: todo más compacto para que la vista 3D tenga espacio */
+@media(max-width:640px){
+  #top{padding:8px 10px 14px}
+  h1{font-size:14px} .sub{font-size:10px}
+  #leg{font-size:10px;gap:2px 7px;max-width:58%}
+  #leg i{width:8px;height:8px;margin-right:3px}
+  #bot{padding:14px 8px calc(6px + env(safe-area-inset-bottom))}
+  #when{font-size:13px;margin-bottom:4px}
+  #info{display:flex;overflow-x:auto;gap:4px;margin-bottom:4px;scrollbar-width:none}
+  #info::-webkit-scrollbar{display:none}
+  .k{flex:none;padding:2px 7px;border-radius:6px}
+  .k b{font-size:13px}
+  .k span{font-size:9.5px;display:block;white-space:nowrap}
+  #hr{height:30px;margin:0 0 2px}
+  #hours{margin:0 0 6px}
+  button{min-height:34px;padding:6px 4px;font-size:13px}
+  #satBtn .lg{display:none}
+}
+@media(min-width:900px){#bot{left:auto;width:520px;right:12px;bottom:12px;border-radius:14px;background:#070b14e6;padding:12px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top">
+  <div><h1>La Serena · pronóstico 3D</h1><div class="sub" id="upd">29.91°S 71.25°W · 30 m</div></div>
+  <div id="leg">
+    <span><i style="background:linear-gradient(90deg,#3a5bff,#22c55e,#d9e021,#ff7a1a)"></i>Temp.</span>
+    <span><i style="background:#c9d3e6"></i>Nubes</span>
+    <span><i style="background:#3b6cff"></i>Lluvia</span>
+    <span><i style="background:#28c8ff"></i>Viento</span>
+    <span><i style="background:#7f8fb0"></i>Ráfaga</span>
+    <span><i style="background:#e8e05a;opacity:.6"></i>Día</span>
+    <span><i style="background:#dfe8ff"></i>Luna</span>
+    <span>Flechas: <i style="background:#4ade80"></i>&lt;10 <i style="background:#3b82f6"></i>10–15 <i style="background:#ef4444"></i>&gt;15 m/s</span>
+  </div>
+</div>
+<div id="bot">
+  <div id="when">—</div>
+  <div id="info"></div>
+  <input type="range" id="hr" min="0" max="119" value="0" aria-label="Hora">
+  <div id="hours" aria-label="Horas"></div>
+  <div id="views"><button data-v="3d" class="on">3D</button><button data-v="frente">Frente</button><button data-v="arriba">Arriba</button><button data-v="dia">Día</button><button data-v="auto">Auto</button><button id="satBtn">Sat<span class="lg">élite</span></button></div>
+</div>
+<div id="satPan" hidden>
+  <div id="satBar"><b>La Serena · Satélite GOES-19</b><button id="satIR" class="on">Infrarrojo</button><button id="satGC">Color</button><button id="satPlay">▶ Animar 2 h</button><button id="satUpd">Actualizar</button><button id="satClose">✕ Cerrar</button></div>
+  <div id="satBody">
+    <canvas id="satCv" width="600" height="600"></canvas>
+    <div id="satInfo">
+      <div id="satSt" class="st nb">Cargando imagen…</div>
+      <p id="satT"></p>
+      <p id="satIn"></p>
+      <p id="satOut"></p>
+      <p id="satTr"></p>
+      <div id="satLeg"></div><div id="satLegT"><span>+30°</span><span>0°</span><span>−30°</span><span>−45°</span><span>−60°</span><span>−80 °C</span></div>
+      <p><small>Círculo continuo: 30 km alrededor de la ciudad · punteado: 100 km. Infrarrojo = temperatura de la cima de las nubes (GOES-19 banda 13, cada 10 min). Cimas bajo −45 °C suelen ser tormentas. Las nubes bajas costeras (camanchaca) casi no se distinguen del suelo en infrarrojo: de día usa «Color». Imágenes NASA GIBS, llegan con ~20–40 min de retraso.</small></p>
+    </div>
+  </div>
+</div>
+<div id="msg">Cargando pronóstico…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const LAT=-29.907, LON=-71.254, ELEV=30;
+// nubosidad por nivel de presión, para dibujar las nubes a su altura real (como meteoblue)
+// en la costa importan los niveles bajos: la camanchaca está entre ~0,3 y 1,5 km
+const CLV=[1000,975,950,925,900,850,800,700,600,500,400,300,250,200];
+const CLV_KM={1000:0.15,975:0.35,950:0.55,925:0.8,900:1.0,850:1.5,800:2.0,700:3.0,600:4.2,500:5.6,400:7.2,300:9.2,250:10.4,200:11.8};
+const API='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&elevation='+ELEV+
+  '&hourly=temperature_2m,precipitation,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day,'+
+  CLV.map(l=>'cloud_cover_'+l+'hPa').join(',')+
+  '&wind_speed_unit=kmh&timezone=America%2FSantiago&past_days=1&forecast_days=5';
+// promedio de varios modelos (como hace meteoblue): ECMWF + GFS + CMA fue el que más se pareció
+// al meteograma de meteoblue (La Silla y La Serena) (máx./mín. ±1 °C, viento y ráfagas ±3 km/h)
+const MODELS=['ecmwf_ifs025','gfs_seamless','cma_grapes_global'];
+const HV=['temperature_2m','precipitation','cloud_cover_low','cloud_cover_mid','cloud_cover_high','wind_speed_10m','wind_gusts_10m','wind_direction_10m','is_day'].concat(CLV.map(l=>'cloud_cover_'+l+'hPa'));
+// como en meteoblue: el gráfico parte unas 13 horas antes de la hora actual (se ve parte del día anterior)
+const PAST_H=13;
+function trimPast(j){
+  const h=j.hourly, d=new Date(), p=n=>String(n).padStart(2,'0');
+  const k=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':00';
+  const now=h.time.indexOf(k), a=now<0?0:Math.max(0,now-PAST_H);
+  if(a>0) for(const v in h) if(Array.isArray(h[v])) h[v]=h[v].slice(a);
+  return j;
+}
+const LOWC=['cloud_cover_low','cloud_cover_1000hPa','cloud_cover_975hPa','cloud_cover_950hPa','cloud_cover_925hPa','cloud_cover_900hPa','cloud_cover_850hPa'];
+function blend(j){
+  const h=j.hourly, out={time:h.time};
+  for(const v of HV){
+    out[v]=h.time.map((_,i)=>{
+      const xs=MODELS.map(m=>h[v+'_'+m]).filter(a=>a).map(a=>a[i]).filter(x=>x!=null);
+      if(!xs.length)return null;
+      if(v==='is_day')return xs[0];
+      if(v==='wind_direction_10m'){   // promedio vectorial de la dirección
+        let sx=0,sy=0; xs.forEach(d=>{sx+=Math.sin(d*Math.PI/180);sy+=Math.cos(d*Math.PI/180);});
+        return (Math.atan2(sx,sy)*180/Math.PI+360)%360;
+      }
+      // camanchaca: casi solo ECMWF la ve; al promediar se pierde, así que en las nubes bajas manda el máximo
+      if(LOWC.includes(v))return Math.max(...xs);
+      return xs.reduce((a,b)=>a+b,0)/xs.length;
+    });
+  }
+  // si algún dato quedó vacío, se rellena con la hora vecina
+  for(const v of HV) for(let i=0;i<out[v].length;i++) if(out[v][i]==null) out[v][i]=i?out[v][i-1]:(out[v].find(x=>x!=null)??0);
+  j.hourly=out; return j;
+}
+const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const DIAS_L=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const RUMBO=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+const $=id=>document.getElementById(id);
+const msg=$('msg');
+
+if(typeof THREE==='undefined'||!THREE.OrbitControls){
+  msg.textContent='No se pudo cargar el motor 3D. Revisa la conexión a internet y vuelve a abrir la página.';
+}else{
+
+const DX=0.5, TS=0.25, TBASE=5, WS=0.12;   // escalas: 0.5 por hora, temp (t+5)*0.25, viento km/h*0.12
+const WIND_MID=10, WIND_HI=15;              // umbrales de color de las flechas, en m/s
+const ZT0=-7, ZT1=-3, ZP=-1.8, ZG=1.2, ZS=2.8, ZA=2;
+
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x070b14);
+const cam=new THREE.PerspectiveCamera(45,1,0.1,600);
+const ctl=new THREE.OrbitControls(cam,renderer.domElement);
+ctl.enableDamping=true; ctl.dampingFactor=0.08; ctl.maxPolarAngle=Math.PI*0.495; ctl.minDistance=6; ctl.maxDistance=260;
+scene.add(new THREE.AmbientLight(0xffffff,0.6));
+const sun=new THREE.DirectionalLight(0xffffff,0.75); sun.position.set(12,30,22); scene.add(sun);
+
+// cielo: sol y estrellas según la hora elegida (posición astronómica real para La Serena)
+const RAD=Math.PI/180, PHI=LAT*RAD, SKY_R=280;
+const SKY_NIGHT=new THREE.Color(0x070b14), SKY_DAY=new THREE.Color(0x1d4473), SKY_DUSK=new THREE.Color(0x3a2a4a);
+let skyCol=SKY_NIGHT.clone();
+function glowTex(stops){
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);stops.forEach(s=>gr.addColorStop(s[0],s[1]));
+  g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);
+}
+const sunSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex([[0,'#fffbe6'],[0.18,'#fff2a8'],[0.3,'#ffd34d'],[0.55,'rgba(255,190,60,.25)'],[1,'rgba(255,170,40,0)']]),transparent:true,depthWrite:false,fog:false}));
+sunSpr.scale.set(6,6,1); scene.add(sunSpr);
+const sunDir=new THREE.Vector3(0,1,0);
+// estrellas en coordenadas ecuatoriales (AR, declinación) aleatorias pero fijas
+const NST=1600, stRA=new Float32Array(NST), stDec=new Float32Array(NST), stMag=new Float32Array(NST);
+{let s=12345;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let k=0;k<NST;k++){stRA[k]=rnd()*2*Math.PI;stDec[k]=Math.asin(2*rnd()-1);stMag[k]=0.25+Math.pow(rnd(),3)*0.75;}}
+const stGeo=new THREE.BufferGeometry();
+stGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(NST*3),3));
+stGeo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(NST*3),3));
+const stMat=new THREE.PointsMaterial({size:2.6,sizeAttenuation:false,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
+const stars=new THREE.Points(stGeo,stMat); stars.frustumCulled=false; scene.add(stars);
+// vector local (x=este, y=arriba, z=-norte) de un astro con ángulo horario H y declinación d
+function altaz(H,d,out){
+  const up=Math.sin(PHI)*Math.sin(d)+Math.cos(PHI)*Math.cos(d)*Math.cos(H);
+  const east=-Math.cos(d)*Math.sin(H);
+  const north=Math.cos(PHI)*Math.sin(d)-Math.sin(PHI)*Math.cos(d)*Math.cos(H);
+  return out.set(east,up,-north);
+}
+function updateSky(i){
+  const t=data.hourly.time[i];
+  const ms=Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10),+t.slice(11,13),+t.slice(14,16))-(data.utc_offset_seconds||0)*1000;
+  const n=ms/86400000-10957.5;                       // días desde J2000
+  const g=(357.528+0.9856003*n)*RAD, L=280.460+0.9856474*n;
+  const lam=(L+1.915*Math.sin(g)+0.020*Math.sin(2*g))*RAD, eps=(23.439-0.0000004*n)*RAD;
+  const ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)), dec=Math.asin(Math.sin(eps)*Math.sin(lam));
+  const lst=((280.46061837+360.98564736629*n+LON)%360)*RAD;
+  altaz(lst-ra,dec,sunDir);
+  const el=Math.asin(sunDir.y)/RAD;                  // elevación solar en grados
+  // luz y color del cielo
+  const day=Math.min(1,Math.max(0,(el+2)/14)), dusk=Math.max(0,1-Math.abs(el+3)/9);
+  skyCol.copy(SKY_NIGHT).lerp(SKY_DUSK,dusk*0.8).lerp(SKY_DAY,day);
+  scene.background=skyCol; if(scene.fog)scene.fog.color.copy(skyCol);
+  sun.position.copy(sunDir).multiplyScalar(30); sun.intensity=0.25+0.6*day;
+  cloudLight=day; cloudDusk=dusk; tintClouds();
+  sunSpr.visible=el>-1.5;
+  sunSpr.material.color.setRGB(1,0.55+0.45*Math.min(1,Math.max(0,el/15)),0.35+0.65*Math.min(1,Math.max(0,el/15)));  // anaranjado cerca del horizonte
+  // estrellas: se ven cuando el sol está bajo -6° (crepúsculo), plenas bajo -15°
+  const vis=Math.min(1,Math.max(0,(-el-4)/10)); stars.visible=vis>0; stMat.opacity=vis;
+  const P=stGeo.attributes.position.array, C=stGeo.attributes.color.array, v=new THREE.Vector3();
+  for(let k=0;k<NST;k++){
+    altaz(lst-stRA[k],stDec[k],v);
+    const b=stMag[k];   // todo el fondo es cielo: la cámara mira hacia abajo y si no casi no se verían
+    P[k*3]=v.x*SKY_R;P[k*3+1]=v.y*SKY_R;P[k*3+2]=v.z*SKY_R;
+    C[k*3]=b*(0.85+0.15*(k%3===0));C[k*3+1]=b*0.92;C[k*3+2]=b*(0.9+0.1*(k%2));
+  }
+  stGeo.attributes.position.needsUpdate=true; stGeo.attributes.color.needsUpdate=true;
+}
+
+// ---------------- Luna: posición, fase, salida y puesta ----------------
+// fórmulas de baja precisión (~0.3°, salida/puesta con error de pocos minutos)
+const msOfT=t=>Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10),+t.slice(11,13),+t.slice(14,16))-(data.utc_offset_seconds||0)*1000;
+const nOf=ms=>ms/86400000-10957.5;                        // días desde J2000
+const lstOf=n=>((280.46061837+360.98564736629*n+LON)%360)*RAD;
+const EPS=23.439*RAD, MOON_H0=-0.833;   // altura topocéntrica de salida/puesta (refracción + radio)
+function sunLam(n){const g=(357.528+0.9856003*n)*RAD;return (280.460+0.9856474*n+1.915*Math.sin(g)+0.020*Math.sin(2*g))*RAD;}
+function moonEq(n){
+  const L=218.316+13.176396*n, M=(134.963+13.064993*n)*RAD, F=(93.272+13.229350*n)*RAD;
+  const D=(297.850+12.190749*n)*RAD, Ms=(357.529+0.98560028*n)*RAD;
+  const lam=(L+6.289*Math.sin(M)+1.274*Math.sin(2*D-M)+0.658*Math.sin(2*D)+0.214*Math.sin(2*M)-0.186*Math.sin(Ms)-0.114*Math.sin(2*F))*RAD;
+  const bet=(5.128*Math.sin(F)+0.281*Math.sin(M+F)+0.278*Math.sin(M-F)+0.173*Math.sin(2*D-F))*RAD;
+  const ra=Math.atan2(Math.sin(lam)*Math.cos(EPS)-Math.tan(bet)*Math.sin(EPS),Math.cos(lam));
+  const dec=Math.asin(Math.sin(bet)*Math.cos(EPS)+Math.cos(bet)*Math.sin(EPS)*Math.sin(lam));
+  return {lam,bet,ra,dec};
+}
+const _mv=new THREE.Vector3();
+// altura topocéntrica de la luna en grados (corrige ~0.95° de paralaje)
+function moonAlt(ms,out){
+  const n=nOf(ms), m=moonEq(n), v=altaz(lstOf(n)-m.ra,m.dec,out||_mv);
+  const a=Math.asin(v.y)/RAD; return a-0.95*Math.cos(a*RAD);
+}
+// fase: p = 0 nueva, 0.25 cuarto creciente, 0.5 llena, 0.75 cuarto menguante; k = fracción iluminada
+function moonPhase(ms){
+  const n=nOf(ms), m=moonEq(n);
+  let e=(m.lam-sunLam(n))/(2*Math.PI); e-=Math.floor(e);
+  const k=(1-Math.cos(m.bet)*Math.cos(e*2*Math.PI))/2;
+  const nm=e<0.03||e>0.97?'Luna nueva':e<0.22?'Creciente':e<0.28?'Cuarto creciente':e<0.47?'Gibosa creciente':e<0.53?'Luna llena':e<0.72?'Gibosa menguante':e<0.78?'Cuarto menguante':'Menguante';
+  return {p:e,k,waxing:e<0.5,name:nm};
+}
+// salidas y puestas entre dos instantes (paso de 10 min + interpolación)
+function moonEvents(ms0,ms1){
+  const ev=[], H0=MOON_H0, st=600000;
+  let pa=moonAlt(ms0)-H0;
+  for(let t=ms0+st;t<=ms1;t+=st){
+    const a=moonAlt(t)-H0;
+    if((pa<0)!==(a<0)) ev.push({ms:t-st+st*pa/(pa-a),rise:a>0});
+    pa=a;
+  }
+  return ev;
+}
+const hhmm=ms=>{const d=new Date(ms+(data.utc_offset_seconds||0)*1000);return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0');};
+const dayShort=ms=>DIAS[new Date(ms+(data.utc_offset_seconds||0)*1000).getUTCDay()];
+// dibujo de la luna con su fase (hemisferio sur: la creciente se ilumina por la izquierda)
+const moonCv=document.createElement('canvas'); moonCv.width=moonCv.height=128;
+const moonTex=new THREE.CanvasTexture(moonCv);
+const moonSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:moonTex,transparent:true,depthWrite:false,fog:false}));
+moonSpr.scale.set(3.4,3.4,1); scene.add(moonSpr);
+const moonDir=new THREE.Vector3(0,-1,0);
+let moonEv=[], moonKey='';
+function drawMoon(ph){
+  const key=ph.k.toFixed(2)+ph.waxing; if(key===moonKey)return; moonKey=key;
+  const g=moonCv.getContext('2d'), c=64, r=38;
+  g.clearRect(0,0,128,128);
+  const gl=g.createRadialGradient(c,c,r*0.8,c,c,64); gl.addColorStop(0,'rgba(220,230,255,'+(0.08+0.3*ph.k)+')'); gl.addColorStop(1,'rgba(220,230,255,0)');
+  g.fillStyle=gl; g.fillRect(0,0,128,128);
+  g.fillStyle='#2a3142'; g.beginPath(); g.arc(c,c,r,0,2*Math.PI); g.fill();        // parte oscura
+  g.save(); if(ph.waxing){g.translate(128,0);g.scale(-1,1);}                          // creciente: luz a la izquierda
+  g.fillStyle='#f4f1e4'; g.beginPath();
+  g.arc(c,c,r,-Math.PI/2,Math.PI/2,false);                                            // borde iluminado (derecha)
+  g.ellipse(c,c,Math.max(0.01,Math.abs(r*(1-2*ph.k))),r,0,Math.PI/2,-Math.PI/2,ph.k<0.5); // terminador
+  g.fill(); g.restore();
+  moonTex.needsUpdate=true;
+}
+function updateMoon(i){
+  const ms=msOfT(data.hourly.time[i]), ph=moonPhase(ms), a=moonAlt(ms,moonDir);
+  drawMoon(ph);
+  moonSpr.visible=a>-0.5;
+  const day=sunDir.y>0.03; moonSpr.material.opacity=day?0.55:1;
+  return {ph,alt:a,ms};
+}
+// texto de la luna para la tarjeta
+function moonInfo(i){
+  const ms=msOfT(data.hourly.time[i]), r=updateMoon(i);
+  const nr=moonEv.find(e=>e.ms>ms&&e.rise), ns=moonEv.find(e=>e.ms>ms&&!e.rise);
+  const f=e=>e?((dayShort(e.ms)===dayShort(ms)&&e.ms-ms<86400000?'':dayShort(e.ms)+' ')+hhmm(e.ms)):'—';
+  const up=r.alt>MOON_H0;
+  return {
+    phase:Math.round(r.ph.k*100)+'% '+(r.ph.waxing?'☽':'☾'),
+    phaseL:r.ph.name,
+    when:up?('Arriba · '+Math.round(r.alt)+'°'):'Sin luna',
+    whenL:up?('se pone '+f(ns)):('sale '+f(nr))
+  };
+}
+
+// ---- texturas de nubes hechas a mano en un canvas (cúmulo esponjoso y cirro alargado) ----
+function makeCloudTex(kind,seed){
+  // cúmulo: coliflor con base plana, luz desde arriba y base gris; estrato: manto ancho y bajo; cirro: hebras finas
+  const c=document.createElement('canvas'); c.width=256; c.height=kind==='cirrus'?96:kind==='stratus'?96:192;
+  const g=c.getContext('2d'), W2=c.width, H2=c.height;
+  let sd=seed*7919+13; const rn=()=>((sd=(sd*16807)%2147483647)/2147483647);
+  if(kind==='cirrus'){
+    g.lineCap='round';
+    for(let k=0;k<70;k++){
+      const x=W2*(0.1+0.6*rn()), y=H2*(0.25+0.5*rn()), L=W2*(0.15+0.3*rn()), bend=(rn()-0.5)*H2*0.5;
+      g.strokeStyle='rgba(255,255,255,'+(0.04+0.1*rn())+')'; g.lineWidth=1+rn()*4;
+      g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+L*0.5,y+bend,x+L,y+bend*0.3-H2*0.1*rn()); g.stroke();
+    }
+    g.filter='blur(2px)'; g.drawImage(c,0,0); g.filter='none';
+    return new THREE.CanvasTexture(c);
+  }
+  const flat=kind==='stratus', base=H2*(flat?0.68:0.78);
+  // varias pasadas: bultos grandes y luego chicos en el borde para dar volumen
+  const passes=flat?[[26,0.16,0.3],[60,0.07,0.22]]:[[9,0.2,0.55],[24,0.12,0.5],[70,0.05,0.4]];
+  for(const [n,rr,al] of passes){
+    for(let k=0;k<n;k++){
+      const t=rn(), x=W2*(0.14+0.72*t);
+      const hump=flat?0.25:Math.sin(Math.PI*t)*(0.55+0.3*rn());          // más alto al centro
+      const r=H2*rr*(0.7+0.6*rn())*(flat?1:0.8+hump*0.5);
+      const y=Math.min(base-r*0.35,base-H2*hump*0.62*rn()-r*0.2);
+      const gr=g.createRadialGradient(x-r*0.25,y-r*0.35,r*0.1,x,y,r);       // brillo arriba-izquierda
+      gr.addColorStop(0,'rgba(255,255,255,'+al+')'); gr.addColorStop(0.55,'rgba(238,242,250,'+al*0.8+')'); gr.addColorStop(1,'rgba(215,222,236,0)');
+      g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,2*Math.PI); g.fill();
+    }
+  }
+  // base gris (sombra propia) y bordes deshilachados
+  g.globalCompositeOperation='source-atop';
+  const sh=g.createLinearGradient(0,H2*0.25,0,base+H2*0.05);
+  sh.addColorStop(0,'rgba(0,0,0,0)'); sh.addColorStop(0.65,'rgba(120,130,150,0.18)'); sh.addColorStop(1,'rgba(80,90,110,0.55)');
+  g.fillStyle=sh; g.fillRect(0,0,W2,H2);
+  g.globalCompositeOperation='destination-out';
+  for(let k=0;k<900;k++){g.fillStyle='rgba(0,0,0,'+(0.05+0.12*rn())+')';g.fillRect(rn()*W2,rn()*H2,1+rn()*2,1+rn()*2);}
+  g.globalCompositeOperation='source-over';
+  return new THREE.CanvasTexture(c);
+}
+const CLOUD_TEX={puff:[1,2,3,4].map(k=>makeCloudTex('puff',k)),stratus:[5,6,7].map(k=>makeCloudTex('stratus',k)),cirrus:[8,9,10].map(k=>makeCloudTex('cirrus',k))};
+const cloudMats=[];
+const CLOUD_DAY=new THREE.Color(0xffffff), CLOUD_NIGHT=new THREE.Color(0x4a5368), CLOUD_DUSK=new THREE.Color(0xf0b8a8);
+let cloudLight=1, cloudDusk=0;
+function tintClouds(){ const c=CLOUD_NIGHT.clone().lerp(CLOUD_DUSK,cloudDusk*0.6).lerp(CLOUD_DAY,cloudLight); cloudMats.forEach(m=>m.color.copy(c)); }
+
+// ---- faro en miniatura (como el Faro Monumental de la avenida del Mar): base almenada, torre blanca, linterna ----
+function makeScopes(){
+  const g=new THREE.Group();
+  const wh=new THREE.MeshLambertMaterial({color:0xf2f2ee}), rd=new THREE.MeshLambertMaterial({color:0xc8262b}),
+        dk=new THREE.MeshLambertMaterial({color:0x3a3f47}), lt=new THREE.MeshBasicMaterial({color:0xffe08a});
+  const cyl=(rt,rb,h,m,y,seg)=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||8),m);c.position.y=y;g.add(c);return c;};
+  cyl(0.22,0.24,0.14,wh,0.07);                                   // base octogonal
+  for(let k=0;k<8;k++){const a=k/8*Math.PI*2,b=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.05,0.06),wh);b.position.set(Math.cos(a)*0.2,0.165,Math.sin(a)*0.2);g.add(b);}  // almenas
+  cyl(0.09,0.12,0.5,wh,0.39);                                    // torre
+  cyl(0.095,0.095,0.06,rd,0.5);                                  // franja roja
+  cyl(0.12,0.12,0.02,dk,0.65);                                   // balcón
+  cyl(0.065,0.065,0.09,lt,0.705,10);                             // linterna encendida
+  cyl(0.0,0.085,0.08,rd,0.79,10);                                // techo rojo
+  g.scale.setScalar(2.0);
+  return g;
+}
+
+let world=new THREE.Group(); scene.add(world);
+let data=null, N=0, X0=0, W=0, cursor=null, cursorLbl=null, cur=0, view='3d';
+
+const xOf=i=>X0+i*DX;
+const narrow=()=>innerWidth/innerHeight<1;
+
+function tcol(t){
+  const st=[[-5,0x3a5bff],[5,0x19c3c3],[12,0x22c55e],[20,0xd9e021],[28,0xff7a1a]];
+  if(t<=st[0][0])return new THREE.Color(st[0][1]);
+  for(let k=1;k<st.length;k++){ if(t<=st[k][0]){const f=(t-st[k-1][0])/(st[k][0]-st[k-1][0]);return new THREE.Color(st[k-1][1]).lerp(new THREE.Color(st[k][1]),f);} }
+  return new THREE.Color(st[st.length-1][1]);
+}
+function label(txt,size,color,bg){
+  const c=document.createElement('canvas'),g=c.getContext('2d'),f=48,fnt='600 '+f+'px system-ui,sans-serif',pad=bg?22:8;
+  g.font=fnt; c.width=Math.ceil(g.measureText(txt).width)+pad*2; c.height=f+(bg?28:16);
+  if(bg){g.fillStyle=bg;const r=c.height/2;g.beginPath();g.moveTo(r,0);g.arcTo(c.width,0,c.width,c.height,r);g.arcTo(c.width,c.height,0,c.height,r);g.arcTo(0,c.height,0,0,r);g.arcTo(0,0,c.width,0,r);g.fill();}
+  g.font=fnt; g.fillStyle=color||'#e8eefc'; g.textBaseline='middle'; g.fillText(txt,pad,c.height/2+2);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+  s.scale.set(size*c.width/c.height,size,1); return s;
+}
+function put(o,x,y,z){o.position.set(x,y,z);world.add(o);return o;}
+function line(pts,color,op){
+  const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+  const l=new THREE.Line(g,new THREE.LineBasicMaterial({color,transparent:op<1,opacity:op}));
+  world.add(l); return l;
+}
+function wall(arr,z,color,op){
+  const pos=[],idx=[];
+  for(let i=0;i<N;i++){ pos.push(xOf(i),arr[i]*WS,z, xOf(i),0,z); if(i){const a=(i-1)*2,b=i*2; idx.push(a,a+1,b, b,a+1,b+1);} }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx);
+  world.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false})));
+  line(arr.map((v,i)=>[xOf(i),v*WS,z]),color,1);
+}
+function dayOf(t){const d=new Date(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10));return d;}
+
+function build(){
+  scene.remove(world); world=new THREE.Group(); scene.add(world);
+  const h=data.hourly; N=h.time.length; X0=-(N-1)*DX/2; W=(N-1)*DX;
+  $('hr').max=N-1;
+
+  // piso y bandas de día
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W+6,15),new THREE.MeshLambertMaterial({color:0x0e1626}));
+  fl.rotation.x=-Math.PI/2; put(fl,0,-0.03,-1);
+  const dm=new THREE.MeshBasicMaterial({color:0xe8e05a,transparent:true,opacity:0.16,depthWrite:false});
+  let s=-1;
+  for(let i=0;i<=N;i++){
+    const d=i<N&&h.is_day[i];
+    if(d&&s<0)s=i;
+    if(!d&&s>=0){const a=xOf(s)-DX/2,b=xOf(i-1)+DX/2,m=new THREE.Mesh(new THREE.PlaneGeometry(b-a,15),dm);m.rotation.x=-Math.PI/2;put(m,(a+b)/2,0,-1);s=-1;}
+  }
+
+  // líneas de medianoche, etiquetas de día y hora
+  const tk=[];
+  for(let i=0;i<N;i++){
+    const hr=+h.time[i].slice(11,13), x=xOf(i);
+    if(hr===0) line([[x,0.01,-8.5],[x,0.01,6.5],[x,12.5,-8.5]].slice(0,2),0x3a4a6a,1);
+    if(hr===12){const d=dayOf(h.time[i]);put(label(DIAS_L[d.getDay()]+' '+d.getDate(),1.0,'#ffffff'),x,0.5,7.6);}
+    // todas las horas: 00/06/12/18 más grandes y claras, el resto más chicas
+    const mj=hr%6===0;
+    put(label(String(hr).padStart(2,'0'),mj?0.44:0.4,mj?'#ffffff':'#a9b6d0'),x,0.2,6.4);
+    tk.push(x,0.02,5.75, x,0.02,mj?6.05:5.92);
+  }
+
+  {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(tk,3));
+   world.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x5a6a8a})));}   // marcas de cada hora
+
+  // temperatura: cinta con relieve
+  const pos=[],col=[],idx=[];
+  for(let i=0;i<N;i++){
+    const t=h.temperature_2m[i], x=xOf(i), y=Math.max(0.05,(t+TBASE)*TS), c=tcol(t);
+    pos.push(x,y,ZT0, x,y,ZT1, x,0,ZT1);
+    col.push(c.r,c.g,c.b, c.r,c.g,c.b, c.r*0.3,c.g*0.3,c.b*0.3);
+    if(i){const a=(i-1)*3,b=i*3; idx.push(a,a+1,b, b,a+1,b+1, a+1,a+2,b+1, b+1,a+2,b+2);}
+  }
+  const tg=new THREE.BufferGeometry();
+  tg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  tg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  tg.setIndex(idx); tg.computeVertexNormals();
+  world.add(new THREE.Mesh(tg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+  line(h.temperature_2m.map((t,i)=>[xOf(i),(t+TBASE)*TS+0.02,ZT1]),0xff5a1a,1);
+  for(const t of [0,10,20,30]){
+    const y=(t+TBASE)*TS;
+    line([[X0,y,ZT0-0.05],[X0+W,y,ZT0-0.05]],0x2a3956,0.8);
+    put(label(t+'°',0.5,'#ff9a6a'),X0-1.1,y,ZT0);
+  }
+  // máxima y mínima de cada día
+  const byDay={};
+  h.time.forEach((t,i)=>{const k=t.slice(0,10);(byDay[k]=byDay[k]||[]).push(i);});
+  for(const k in byDay){
+    const ii=byDay[k]; if(ii.length<6)continue;
+    let mx=ii[0],mn=ii[0];
+    for(const i of ii){if(h.temperature_2m[i]>h.temperature_2m[mx])mx=i;if(h.temperature_2m[i]<h.temperature_2m[mn])mn=i;}
+    put(label(Math.round(h.temperature_2m[mx])+'°',0.7,'#ffd2b8'),xOf(mx),(h.temperature_2m[mx]+TBASE)*TS+1.3,(ZT0+ZT1)/2);
+    put(label(Math.round(h.temperature_2m[mn])+'°',0.6,'#8fb4ff'),xOf(mn),(h.temperature_2m[mn]+TBASE)*TS+0.6,ZT1+0.3);
+  }
+
+  // nubes por altura, como en meteoblue: la camanchaca (0,3–1,5 km) justo sobre el suelo; medias y altas encima
+  cloudMats.length=0;
+  const mats={};
+  const cmat=(kind,vi,b)=>{const key=kind+vi+'_'+b; if(!mats[key]){mats[key]=new THREE.SpriteMaterial({map:CLOUD_TEX[kind][vi],transparent:true,depthWrite:false,opacity:[0.3,0.45,0.6,0.75,0.9][b]});cloudMats.push(mats[key]);} return mats[key];};
+  let sd=7; const rn=()=>((sd=(sd*16807)%2147483647)/2147483647);
+  // alturas: el lomo de la cinta = el suelo (La Serena, 30 m). Los primeros 3 km van más
+  // estirados (1.2 por km) para que se vea bien la camanchaca; sobre 3 km, 0.55 por km
+  const tmax=Math.max(...h.temperature_2m), yS=(tmax+TBASE)*TS;
+  const yAlt=km=>yS+0.3+(km<=3?km*1.2:3.6+(km-3)*0.55);
+  const addCloud=(kind,i,v,y0,y1,z0,z1,sw,sh,stp,nmax)=>{
+    const n=1+Math.round(v/100*(nmax-1)), b=Math.min(4,Math.floor(v/21));
+    for(let q=0;q<n;q++){
+      const sc=0.7+rn()*0.6, m=new THREE.Sprite(cmat(kind,Math.floor(rn()*CLOUD_TEX[kind].length),b));
+      m.scale.set(sw*sc*(0.6+v/150),sh*sc*(0.75+v/400),1);
+      put(m,xOf(i)+(rn()-0.5)*DX*stp*1.4,y0+rn()*(y1-y0),z0+rn()*(z1-z0));
+    }
+  };
+  // medias y altas: por nivel de presión a su altura real; si no hay datos por nivel, por capa
+  const hasLv=CLV.some(l=>h['cloud_cover_'+l+'hPa']&&h['cloud_cover_'+l+'hPa'].some(v=>v>0));
+  for(let i=0;i<N;i+=2){
+    if(hasLv){
+      for(const l of CLV){
+        const v=h['cloud_cover_'+l+'hPa'][i]; if(!(v>=10))continue;
+        const km=CLV_KM[l], y=yAlt(km), ci=km>=7, lo=km<=2;   // bajo 2 km: camanchaca (estratos)
+        addCloud(ci?'cirrus':lo?'stratus':'puff',i,v,y-0.25,y+0.25,-8,-2,ci?3.4:lo?3.0:2.2,ci?1.0:lo?1.0:1.5,2,3);
+      }
+    }else{
+      const vl=h.cloud_cover_low[i], vm=h.cloud_cover_mid[i], vh=h.cloud_cover_high[i];
+      if(vl>=8) addCloud('stratus',i,vl,yAlt(0.5),yAlt(1.5),-8,-2,3.0,1.0,2,4);
+      if(vm>=8) addCloud('puff',i,vm,yAlt(4.5),yAlt(6),-7.8,-2.2,2.2,1.6,2,4);
+      if(vh>=8) addCloud('cirrus',i,vh,yAlt(8.5),yAlt(11),-8,-2,3.4,1.0,2,3);
+    }
+  }
+  // escala de altura a la izquierda, como el eje "Altitude (km)" de meteoblue
+  put(label('suelo',0.4,'#ffe7a8'),X0-1.6,yS,(ZT0+ZT1)/2);
+  for(const km of [1,3,6,9,12]) put(label(km+' km',0.4,'#c9d3e6'),X0-1.6,yAlt(km),(ZT0+ZT1)/2);
+  tintClouds();
+
+  // un faro diminuto en la máxima de cada día
+  for(const k in byDay){
+    const ii=byDay[k]; if(ii.length<6)continue;
+    let mx=ii[0]; for(const i of ii) if(h.temperature_2m[i]>h.temperature_2m[mx])mx=i;
+    const sc=makeScopes(); sc.position.set(xOf(mx),Math.max(0.05,(h.temperature_2m[mx]+TBASE)*TS),(ZT0+ZT1)/2); world.add(sc);
+  }
+
+  // lluvia
+  const pg=new THREE.BoxGeometry(DX*0.8,1,0.9), pm=new THREE.MeshLambertMaterial({color:0x3b6cff});
+  for(let i=0;i<N;i++){const p=h.precipitation[i]; if(p>0){const hh=Math.max(0.08,p*2),m=new THREE.Mesh(pg,pm);m.scale.y=hh;put(m,xOf(i),hh/2,ZP);}}
+
+  // viento: escala, ráfagas, velocidad y flechas
+  for(const v of [10,20,30,40,50]){
+    line([[X0,v*WS,ZG-0.6],[X0+W,v*WS,ZG-0.6]],0x22304a,0.9);
+    put(label(v+' km/h',0.42,'#7fdcff'),X0-1.5,v*WS,ZG-0.6);
+  }
+  wall(h.wind_gusts_10m,ZG,0x7f8fb0,0.3);
+  wall(h.wind_speed_10m,ZS,0x28c8ff,0.62);
+  windP=[];
+  const cone=new THREE.ConeGeometry(0.2,0.75,12), up=new THREE.Vector3(0,1,0);
+  // verde: baja (<10 m/s) · azul: media (10–15 m/s) · rojo: sobre 15 m/s
+  const am={g:new THREE.MeshLambertMaterial({color:0x4ade80}),b:new THREE.MeshLambertMaterial({color:0x3b82f6}),r:new THREE.MeshLambertMaterial({color:0xef4444})};
+  for(let i=0;i<N;i+=3){
+    const th=(h.wind_direction_10m[i]+180)*Math.PI/180, ms=h.wind_speed_10m[i]/3.6;
+    const m=new THREE.Mesh(cone,ms>WIND_HI?am.r:ms>=WIND_MID?am.b:am.g);
+    m.quaternion.setFromUnitVectors(up,new THREE.Vector3(Math.sin(th),0,-Math.cos(th)));
+    put(m,xOf(i),Math.max(h.wind_gusts_10m[i],h.wind_speed_10m[i])*WS+0.8,ZA);
+    // estelas que corren en la dirección del viento, más rápidas cuanto más sopla,
+    const dx=Math.sin(th), dz=-Math.cos(th), col=ms>WIND_HI?[1,0.3,0.3]:ms>=WIND_MID?[0.35,0.6,1]:[0.35,0.95,0.55];
+    // ...sobre el lomo de la cinta de temperatura
+    const yr=Math.max(0.05,(h.temperature_2m[i]+TBASE)*TS);
+    for(let q=0;q<8;q++) windP.push({x:xOf(i)+(Math.random()-0.5)*1.2,y:yr+0.25+Math.random()*0.9,z:(ZT0+ZT1)/2+(Math.random()-0.5)*3.6,dx,dz,v:0.25+ms*0.09,ph:Math.random(),col});
+  }
+  windGeo=new THREE.BufferGeometry();
+  windGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(windP.length*6),3));
+  windGeo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(windP.length*6),3));
+  const wl=new THREE.LineSegments(windGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  wl.frustumCulled=false; world.add(wl);
+  put(label('N ↑',0.55,'#ffffff'),X0+W+1.6,0.3,-7.5);
+
+  // luna: franja clara al frente mientras la luna está sobre el horizonte, con hora de salida y puesta
+  {
+    const h0=msOfT(h.time[0]), toX=ms=>X0+(ms-h0)/3600000*DX, xa=X0-DX/2, xb=X0+W+DX/2;
+    moonEv=moonEvents(h0-86400000,h0+(N+48)*3600000);
+    const segs=[]; let st=moonAlt(h0-86400000)>MOON_H0?h0-86400000:null;
+    for(const e of moonEv){ if(e.rise)st=e.ms; else if(st!=null){segs.push([st,e.ms]);st=null;} }
+    if(st!=null)segs.push([st,h0+(N+48)*3600000]);
+    for(const [s0,s1] of segs){
+      const a=Math.max(xa,toX(s0)), b=Math.min(xb,toX(s1)); if(b<=a)continue;
+      const k=moonPhase((s0+s1)/2).k;
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(b-a,0.45),new THREE.MeshBasicMaterial({color:0xdfe8ff,transparent:true,opacity:0.3+0.5*k,depthWrite:false}));
+      m.rotation.x=-Math.PI/2; put(m,(a+b)/2,0.02,5.35);
+    }
+    for(const e of moonEv){
+      const x=toX(e.ms); if(x<xa||x>xb)continue;
+      put(label((e.rise?'☾↑ ':'☾↓ ')+hhmm(e.ms),0.52,e.rise?'#ffffff':'#c8d4ee'),x,0.4,4.9);
+    }
+  }
+
+  // cursor de la hora elegida
+  cursor=new THREE.Group();
+  const cp=new THREE.Mesh(new THREE.PlaneGeometry(15,13.5),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.07,side:THREE.DoubleSide,depthWrite:false}));
+  cp.rotation.y=Math.PI/2; cp.position.set(0,6.75,-1); cursor.add(cp);
+  const cl=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,6.5),new THREE.Vector3(0,13.5,6.5)]),new THREE.LineBasicMaterial({color:0xffffff}));
+  cursor.add(cl); world.add(cursor);
+  // nombre de cada capa, del color de la capa, pegado a la línea del cursor a la altura de la capa
+  {
+    const BG='rgba(6,16,30,0.82)', sz=0.6;
+    layerTags=[
+      ['Temperatura','#ffb37a',ZT1+0.2,i=>(h.temperature_2m[i]+TBASE)*TS+0.35],
+      ['Horas de sol','#e8e05a',-0.7,i=>1.4],
+      ['Lluvia','#8fa8ff',ZP,i=>Math.max(0.08,h.precipitation[i]*2)+2.6],
+      ['Ráfagas','#b4c0dc',ZG,i=>h.wind_gusts_10m[i]*WS+0.35],
+      ['Dirección del viento','#7ef0a8',ZA,i=>Math.max(h.wind_gusts_10m[i],h.wind_speed_10m[i])*WS+2.3],
+      ['Viento','#28c8ff',ZS,i=>h.wind_speed_10m[i]*WS+0.35],
+      ['Luna','#dfe8ff',5.35,i=>0.35]
+    ].map(([t,c,z,yf])=>{const s=label(t,sz,c,BG); s.center.set(0,0.5); s.material.depthTest=false; s.renderOrder=10; s.position.set(0.3,0,z); cursor.add(s); return {s,yf};});
+  }
+}
+
+// tira de horas: todas las horas de cada día, con temperatura y color de viento
+function buildHours(){
+  const h=data.hourly, box=$('hours'), now=nowIndex(); box.innerHTML='';
+  let grp=null, key='';
+  h.time.forEach((t,i)=>{
+    if(t.slice(0,10)!==key){
+      key=t.slice(0,10); const d=dayOf(t);
+      grp=document.createElement('div'); grp.className='dg';
+      grp.innerHTML='<div>'+DIAS_L[d.getDay()]+' '+d.getDate()+'</div><p></p>'; box.appendChild(grp); grp=grp.lastChild;
+    }
+    const ms=h.wind_speed_10m[i]/3.6, b=document.createElement('button');
+    b.className='hc'+(h.is_day[i]?'':' nt')+(i===now?' now':'');
+    b.style.borderBottomColor=ms>WIND_HI?'#ef4444':ms>=WIND_MID?'#3b82f6':'#4ade80';
+    b.innerHTML=t.slice(11,13)+'<small>'+Math.round(h.temperature_2m[i])+'°</small>';
+    b.title=t.slice(11,16)+' h'; b.onclick=()=>setHour(i);
+    grp.appendChild(b);
+  });
+}
+function markHour(i){
+  const bs=$('hours').querySelectorAll('.hc'); bs.forEach(b=>b.classList.remove('on'));
+  const b=bs[i]; if(!b)return; b.classList.add('on');
+  const box=$('hours'), r=b.getBoundingClientRect(), R=box.getBoundingClientRect();
+  if(r.left<R.left+20||r.right>R.right-20) box.scrollTo({left:box.scrollLeft+(r.left-R.left)-R.width/2+r.width/2,behavior:'smooth'});
+}
+function nowIndex(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const k=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':00';
+  const i=data.hourly.time.indexOf(k); return i<0?0:i;
+}
+function card(v,l){return '<div class="k"><b>'+v+'</b><span>'+l+'</span></div>';}
+function setHour(i,move){
+  const h=data.hourly; i=Math.max(0,Math.min(N-1,i));
+  const dxs=xOf(i)-(cursor?cursor.position.x:0);
+  cur=i; $('hr').value=i; cursor.position.x=xOf(i);
+  for(const t of layerTags) t.s.position.y=t.yf(i);
+  updateSky(i); markHour(i);
+  if(view==='dia'){setDay(i);}
+  // hora visible sobre la línea del cursor
+  if(cursorLbl){cursor.remove(cursorLbl);cursorLbl.material.map.dispose();cursorLbl.material.dispose();}
+  const hd=dayOf(h.time[i]);
+  cursorLbl=label(DIAS[hd.getDay()]+' '+h.time[i].slice(11,16)+' h',narrow()?0.7:1.1,'#06101e','#28c8ff');
+  cursorLbl.position.set(0,narrow()?16:14.2,6.5); cursorLbl.renderOrder=10; cursorLbl.material.depthTest=false; cursor.add(cursorLbl);
+  if(move!==false&&narrow()&&view!=='arriba'&&view!=='auto'&&view!=='dia'){ctl.target.x+=dxs;cam.position.x+=dxs;}
+  const t=h.time[i], d=dayOf(t);
+  $('when').textContent=DIAS_L[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+' · '+t.slice(11,16)+' h'+(i===nowIndex()?' (ahora)':'');
+  const dir=h.wind_direction_10m[i], ws=h.wind_speed_10m[i], ms=ws/3.6;
+  const mi=moonInfo(i);
+  $('info').innerHTML=
+    card(h.temperature_2m[i].toFixed(1)+' °C','Temperatura')+
+    card(Math.round(ws)+' km/h','Viento · '+ms.toFixed(1)+' m/s')+
+    card(Math.round(h.wind_gusts_10m[i])+' km/h','Ráfaga')+
+    card(RUMBO[Math.round(dir/22.5)%16]+' '+Math.round(dir)+'°','Dirección (desde)')+
+    card(Math.round(h.cloud_cover_low[i])+'/'+Math.round(h.cloud_cover_mid[i])+'/'+Math.round(h.cloud_cover_high[i])+'%','Nubes baja/media/alta')+
+    card(h.precipitation[i].toFixed(1)+' mm','Lluvia')+
+    card(mi.phase,mi.phaseL)+
+    card(mi.when,'Luna · '+mi.whenL);
+}
+
+let autoR=40, autoT0=0, autoXc=0, autoA0=0;
+const autoP0=new THREE.Vector3(), autoTg0=new THREE.Vector3();
+const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};   // transición suave 0→1
+const lerp=(a,b,f)=>a+(b-a)*f;
+// cámara del modo Auto:
+//  1) 0–20 s: vuelta de 360° alrededor de la hora actual, acercándose
+//  2) 20–30 s: se aleja hasta abarcar todo el gráfico
+//  3) después: sigue girando lejos, respirando el zoom y recorriendo los 5 días
+const AUTO_CLOSE=20, AUTO_OUT=10;
+function autoCam(now){
+  const t=(now-autoT0)/1000;
+  const ang=t<AUTO_CLOSE? autoA0+2*Math.PI*t/AUTO_CLOSE : autoA0+2*Math.PI+0.16*(t-AUTO_CLOSE);
+  const near=narrow()?1.25:1;
+  // cerca de la hora actual
+  const cr=lerp(30,19,sm(t/AUTO_CLOSE))*near, ch=lerp(13,8.5,sm(t/AUTO_CLOSE))*near;
+  // vista lejana que recorre el mapa
+  const tw=Math.max(0,t-AUTO_CLOSE-AUTO_OUT);
+  const zoom=0.5+0.5*Math.cos(tw*0.21);                       // empieza lejos (1) y respira
+  const wr=autoR*(0.45+0.65*zoom), wh=autoR*(0.22+0.38*(0.5+0.5*Math.cos(tw*0.13)));
+  const wx=Math.sin(tw*0.055)*W*0.38;
+  const f=sm((t-AUTO_CLOSE)/AUTO_OUT);                          // 0 = cerca, 1 = lejos
+  const tx=lerp(autoXc,wx,f), r=lerp(cr,wr,f), hg=lerp(ch,wh,f), ty=lerp(4.5,3.5,f);
+  let px=tx+Math.sin(ang)*r, py=ty+hg, pz=-1+Math.cos(ang)*r, gx=tx, gy=ty, gz=-1;
+  const g=sm(t/2.5);                                            // arranque suave desde donde estaba la cámara
+  if(g<1){px=lerp(autoP0.x,px,g);py=lerp(autoP0.y,py,g);pz=lerp(autoP0.z,pz,g);gx=lerp(autoTg0.x,gx,g);gy=lerp(autoTg0.y,gy,g);gz=lerp(autoTg0.z,gz,g);}
+  ctl.target.set(gx,gy,gz); cam.position.set(px,py,pz); cam.lookAt(ctl.target);
+}
+function startAuto(){
+  autoT0=performance.now(); autoXc=xOf(cur);
+  autoP0.copy(cam.position); autoTg0.copy(ctl.target);
+  autoA0=Math.atan2(cam.position.x-autoXc,cam.position.z+1);
+}
+// ---- modo Día: toma única de un solo cerro (el día elegido), girando despacio ----
+const clipL=new THREE.Plane(new THREE.Vector3(1,0,0),0), clipR=new THREE.Plane(new THREE.Vector3(-1,0,0),0);
+let dayKey='', dayXc=0, dayRot=true, dayT0=0, dayA0=0;
+renderer.localClippingEnabled=true;
+function applyClip(on){
+  world.traverse(o=>{ if(!o.material)return; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.clippingPlanes=on?[clipL,clipR]:null;m.needsUpdate=true;}); });
+}
+function setDay(i){
+  const h=data.hourly, k=h.time[i].slice(0,10);
+  let a=i,b=i; while(a>0&&h.time[a-1].slice(0,10)===k)a--; while(b<N-1&&h.time[b+1].slice(0,10)===k)b++;
+  const x0=xOf(a)-DX/2, x1=xOf(b)+DX/2, old=dayXc;
+  clipL.constant=-x0; clipR.constant=x1; dayXc=(x0+x1)/2;
+  if(dayKey&&dayKey!==k&&!dayRot){ctl.target.x+=dayXc-old;cam.position.x+=dayXc-old;}
+  dayKey=k;
+}
+function dayCam(now){
+  const t=(now-dayT0)/1000, ang=dayA0+t*0.12, r=narrow()?30:24;
+  const tmax=Math.max(...data.hourly.temperature_2m), yc=(tmax+TBASE)*TS*0.75;
+  ctl.target.set(dayXc,yc,-1.5);
+  cam.position.set(dayXc+Math.sin(ang)*r,yc+(narrow()?9:7),-1.5+Math.cos(ang)*r);
+  cam.lookAt(ctl.target);
+}
+// cualquier toque o rueda sobre la vista detiene el giro (Auto o Día) y deja la cámara libre donde quedó
+function stopAuto(){
+  if(view==='dia'){dayRot=false;return;}          // en modo Día se queda el recorte del día, solo deja de girar
+  if(view!=='auto')return;
+  view='3d';
+  document.querySelectorAll('#views button[data-v]').forEach(b=>b.classList.remove('on'));
+}
+renderer.domElement.addEventListener('pointerdown',stopAuto);
+renderer.domElement.addEventListener('wheel',stopAuto,{passive:true});
+function setView(v){
+  const prev=view; view=v;
+  if(v==='dia'){ if(prev!=='dia'){dayRot=true;dayT0=performance.now();dayA0=0;dayKey='';} setDay(cur); applyClip(true); }
+  else if(prev==='dia') applyClip(false);
+  document.querySelectorAll('#views button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const asp=innerWidth/innerHeight, vf=Math.tan(22.5*Math.PI/180), hf=vf*asp;
+  const fitW=narrow()?19:W+8;   // en celular se ven ~24 h para que cada hora sea legible
+  const dist=Math.max((fitW/2)/hf, 9/vf);
+  const cx=narrow()?xOf(cur):0, oy=narrow()?-3.5:0;   // en celular, el gráfico sube para no quedar bajo el panel
+  if(v==='3d'){ctl.target.set(cx,2.5+oy,-1);cam.position.set(cx,2.5+oy+dist*0.72,-1+dist*0.72);}
+  if(v==='frente'){ctl.target.set(cx,5.5+oy,0);cam.position.set(cx,6+oy,dist);}
+  if(v==='arriba'){const d2=Math.max((W+8)/2/hf,16/vf);ctl.target.set(0,0,-1);cam.position.set(0,d2,-0.99);}
+  if(v==='auto'){
+    // recorrido automático: radio que abarca todo el gráfico (en celular algo más cerca)
+    autoR=Math.max((W/2+4)/hf*(narrow()?0.55:1), 9/vf)*0.9;
+    if(prev!=='auto')startAuto();                // al cambiar el tamaño de la ventana no reinicia
+  }
+  const fd=v==='auto'?autoR*1.4:v==='dia'?40:dist;
+  scene.fog=new THREE.Fog(skyCol.getHex(),fd+25,fd+120);
+  ctl.update();
+}
+
+function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(data)setView(view);}
+addEventListener('resize',resize);
+
+async function load(first){
+  try{
+    let r=await fetch(API+'&models='+MODELS.join(',')), multi=true;
+    if(!r.ok){r=await fetch(API);multi=false;}                 // respaldo: modelo único de Open-Meteo
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const keep=data?data.hourly.time[cur]:null;
+    data=await r.json(); if(multi)blend(data); trimPast(data); build(); buildHours(); if(view==='dia')applyClip(true);
+    let i=keep?data.hourly.time.indexOf(keep):-1; if(i<0)i=nowIndex();
+    resize(); setHour(i,false); setView(view);
+    const n=new Date();
+    $('upd').textContent='30 m · actualizado '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+(multi?' · promedio ECMWF+GFS+CMA':' · modelo Open-Meteo');
+    msg.hidden=true;
+  }catch(e){
+    if(first||!data){msg.hidden=false;msg.textContent='No se pudo obtener el pronóstico ('+e.message+'). Reintentando en 1 minuto…';setTimeout(()=>load(true),60000);}
+  }
+}
+
+
+
+$('hr').addEventListener('input',e=>setHour(+e.target.value));
+document.querySelectorAll('#views button[data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
+addEventListener('keydown',e=>{if(!data)return;if(e.key==='ArrowRight')setHour(cur+1);if(e.key==='ArrowLeft')setHour(cur-1);});
+
+let windP=[], windGeo=null, layerTags=[];
+const WIND_L=1.6, WIND_S=0.35;   // largo del recorrido y de cada estela
+function animWind(now){
+  if(!windGeo)return;
+  const P=windGeo.attributes.position.array, C=windGeo.attributes.color.array, s=now/1000;
+  windP.forEach((p,k)=>{
+    const u=(p.ph+s*p.v/WIND_L)%1, d=(u-0.5)*WIND_L, a=Math.sin(Math.PI*u);   // aparece, avanza y se desvanece
+    const hx=p.x+p.dx*d, hz=p.z+p.dz*d, o=k*6;
+    P[o]=hx;P[o+1]=p.y;P[o+2]=hz; P[o+3]=hx-p.dx*WIND_S;P[o+4]=p.y;P[o+5]=hz-p.dz*WIND_S;
+    C[o]=p.col[0]*a;C[o+1]=p.col[1]*a;C[o+2]=p.col[2]*a; C[o+3]=C[o+4]=C[o+5]=0;   // cola oscura = se ve como estela
+  });
+  windGeo.attributes.position.needsUpdate=true; windGeo.attributes.color.needsUpdate=true;
+}
+(function loop(){
+  requestAnimationFrame(loop);
+  if(view==='auto'&&data)autoCam(performance.now()); else if(view==='dia'&&dayRot&&data)dayCam(performance.now()); else ctl.update();
+  stars.position.copy(cam.position);                          // el cielo acompaña a la cámara
+  // el sol se dibuja sobre el gráfico, junto al cursor: sube con la elevación y se corre al este/oeste
+  if(cursor)sunSpr.position.set(cursor.position.x+sunDir.x*9,13.6+Math.max(0,sunDir.y)*6,-9+sunDir.z*2);
+  animWind(performance.now());
+  if(cursor)moonSpr.position.set(cursor.position.x+moonDir.x*9,13.6+Math.max(0,moonDir.y)*6,-9.5+moonDir.z*2);
+  renderer.render(scene,cam);
+})();
+resize(); load(true);
+setInterval(()=>load(false),30*60*1000);
+}
+// ---- panel Satélite: GOES-19 (GOES-East) desde NASA GIBS, centrado en La Serena ----
+const GIBS='https://gibs.earthdata.nasa.gov/', SAT_IR='GOES-East_ABI_Band13_Clean_Infrared', SAT_GC='GOES-East_ABI_GeoColor';
+const SAT_DLAT=1.0, SAT_DLON=1.0/Math.cos(LAT*Math.PI/180);   // recuadro de ~222 × 222 km
+const SAT_BOX=[LAT-SAT_DLAT,LON-SAT_DLON,LAT+SAT_DLAT,LON+SAT_DLON];
+const satCv=$('satCv'), satG=satCv.getContext('2d',{willReadFrequently:true});
+let satMode='ir', satFrames=[], satIdx=0, satPlayT=null, satTimer=null, satCM=null, satCoast=null, satNear=new Map();
+const satHM=d=>d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
+const isoZ=d=>d.toISOString().slice(0,19)+'Z';
+function satURL(layer,time,size,fmt){
+  return GIBS+'wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS='+layer+'&CRS=EPSG:4326&BBOX='+SAT_BOX.join(',')+
+    '&WIDTH='+size+'&HEIGHT='+size+'&FORMAT='+(fmt||'image/png')+(time?'&TIME='+time:'')+'&TRANSPARENT=TRUE';
+}
+function satImg(url){return new Promise((ok,ko)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>ok(im);im.onerror=ko;im.src=url;});}
+// escala de colores oficial de la banda 13: cada color RGB = 1 °C
+async function satColormap(){
+  if(satCM)return satCM;
+  const x=await (await fetch(GIBS+'colormaps/v1.3/Clean_Longwave_Infrared_Window_Band.xml')).text(), m=new Map();
+  for(const e of x.matchAll(/rgb="(\d+),(\d+),(\d+)" transparent="false" sourceValue="([^"]+)"/g)){
+    const n=(e[4].match(/[-+]?\d+(\.\d+)?/g)||[]).map(Number); const t=n.length?n.reduce((a,b)=>a+b)/n.length:NaN;
+    // los grises de −78, −79 y −92 °C quedan fuera: se confunden con los grises claros (−15 a −20 °C) al interpolar
+    if(!(+e[1]===+e[2]&&+e[2]===+e[3]&&t<-60)) m.set((+e[1]<<16)|(+e[2]<<8)|+e[3], t);
+  }
+  return satCM=m;
+}
+function satTemp(r,g,b){
+  const k=(r<<16)|(g<<8)|b; let t=satCM.get(k); if(t!==undefined)return t;
+  t=satNear.get(k); if(t!==undefined)return t;
+  let bd=1e9; for(const [c,v] of satCM){const d=(((c>>16)&255)-r)**2+(((c>>8)&255)-g)**2+((c&255)-b)**2; if(d<bd){bd=d;t=v;}}
+  satNear.set(k,t); return t;
+}
+// colores realzados: suelo oscuro, nubes grises/blancas, cimas frías en colores de tormenta
+function satColor(t){
+  const st=[[30,[32,32,32]],[0,[138,138,138]],[-15,[230,230,230]],[-30,[0,200,255]],[-40,[0,80,255]],[-50,[255,230,0]],[-60,[255,122,0]],[-70,[255,0,0]],[-80,[255,0,255]]];
+  if(t>=st[0][0])return st[0][1];
+  for(let i=1;i<st.length;i++) if(t>=st[i][0]){const [a,ca]=st[i-1],[b,cb]=st[i],f=(a-t)/(a-b);return ca.map((v,j)=>Math.round(v+(cb[j]-v)*f));}
+  return st[st.length-1][1];
+}
+// lista de horas disponibles (cada 10 min) de las últimas ~3 h
+async function satTimes(layer){
+  const now=new Date(), a=new Date(now-3*3600e3);
+  const x=await (await fetch(GIBS+'wmts/epsg4326/best/1.0.0/'+layer+'/default/2km/all/'+isoZ(a)+'--'+isoZ(now)+'.xml')).text();
+  const dom=(x.match(/<Domain>([^<]*)<\/Domain>/)||[])[1]||'', out=[];
+  for(const seg of dom.split(',')){
+    const p=seg.split('/'); if(p.length<2){if(p[0])out.push(new Date(p[0]));continue;}
+    let t=new Date(p[0]); const e=new Date(p[1]), st=(+(p[2]||'PT10M').match(/\d+/)[0])*60e3;
+    if(t<a)t=new Date(a.getTime()+((st-((a-t)%st))%st));
+    for(;t<=e;t=new Date(+t+st)) out.push(new Date(t));
+  }
+  return out.filter(t=>t>=a&&t<=now).sort((p,q)=>p-q);
+}
+function satEmpty(im){const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.drawImage(im,0,0,16,16);
+  const d=g.getImageData(0,0,16,16).data;for(let i=3;i<d.length;i+=4)if(d[i]>0)return false;return true;}
+// km desde la ciudad para cada pixel
+function satKm(x,y,n){const lat=SAT_BOX[2]-(y+0.5)/n*2*SAT_DLAT, lon=SAT_BOX[1]+(x+0.5)/n*2*SAT_DLON;
+  return Math.hypot((lon-LON)*111.32*Math.cos(LAT*Math.PI/180),(lat-LAT)*110.57);}
+// analiza un cuadro infrarrojo: nubes y cima más fría dentro de 30 km y entre 30 y 100 km
+function satAnalyze(im){
+  const n=im.width, c=document.createElement('canvas'); c.width=c.height=n; const g=c.getContext('2d'); g.drawImage(im,0,0);
+  const d=g.getImageData(0,0,n,n), px=d.data, A={n:0,cl:0,cold:0,min:99}, B={n:0,cl:0,cold:0,min:99};
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=(y*n+x)*4; if(px[i+3]<200)continue;
+    const t=satTemp(px[i],px[i+1],px[i+2]), km=satKm(x,y,n), R=km<=30?A:km<=100?B:null;
+    const col=satColor(t); px[i]=col[0];px[i+1]=col[1];px[i+2]=col[2];
+    if(!R)continue; R.n++; if(t<(R===A?-10:-20))R.cl++; if(t<-45)R.cold++; if(t<R.min)R.min=t;  // afuera hay cordillera de 4–5 km, fría de noche: umbral más bajo
+  }
+  g.putImageData(d,0,0);
+  const f=R=>({n:R.n,cl:R.n?R.cl/R.n:0,cold:R.n?R.cold/R.n:0,min:R.min});
+  return {cv:c,inn:f(A),out:f(B)};
+}
+function satDraw(fr){
+  const W=satCv.width; satG.imageSmoothingEnabled=true; satG.fillStyle='#000'; satG.fillRect(0,0,W,W);
+  satG.drawImage(fr.cv||fr.im,0,0,W,W);
+  if(satCoast)satG.drawImage(satCoast,0,0,W,W);
+  const cx=W/2, kmPx=W/(2*SAT_DLAT*110.57);
+  satG.lineWidth=2.5; satG.strokeStyle='#28c8ff'; satG.beginPath(); satG.arc(cx,cx,30*kmPx,0,7); satG.stroke();
+  satG.setLineDash([6,6]); satG.lineWidth=1.5; satG.strokeStyle='#ffffffaa'; satG.beginPath(); satG.arc(cx,cx,100*kmPx,0,7); satG.stroke(); satG.setLineDash([]);
+  satG.fillStyle='#ff3b3b'; satG.beginPath(); satG.arc(cx,cx,5,0,7); satG.fill(); satG.strokeStyle='#fff'; satG.lineWidth=1.5; satG.stroke();
+  satG.font='600 15px system-ui,sans-serif'; satG.lineWidth=3; satG.strokeStyle='#000';
+  const tx=(t,x,y,c)=>{satG.strokeText(t,x,y);satG.fillStyle=c;satG.fillText(t,x,y);};
+  tx('La Serena',cx+9,cx-8,'#fff'); tx('30 km',cx+30*kmPx*0.72,cx+30*kmPx*0.72+14,'#28c8ff'); tx('100 km',cx+100*kmPx*0.71,cx+100*kmPx*0.71+14,'#ddd');
+  tx('N ↑',W-44,24,'#fff');
+  const loc=satHM(fr.t);
+  tx((satMode==='ir'?'Infrarrojo ':'Color ')+loc+' h',10,W-12,'#fff');
+}
+function satReport(){
+  const last=satFrames[satFrames.length-1]; if(!last)return;
+  const ago=Math.round((Date.now()-last.t)/60000), loc=satHM(last.t);
+  $('satT').innerHTML='Última imagen: <b>'+loc+' h</b> (hace '+ago+' min)';
+  const a=last.an; if(!a){$('satSt').className='st nb';$('satSt').textContent='Vista en color';$('satIn').innerHTML='De día: color real (nubes blancas). De noche: nubes bajas / camanchaca en <b style="color:#9cc8ff">celeste</b>, nubes altas en gris claro, luces de ciudades en naranjo. El análisis de tormentas está en «Infrarrojo».';$('satOut').textContent='';$('satTr').textContent='';return;}
+  const pc=v=>Math.round(v*100)+'%', tm=v=>v>90?'--':Math.round(v)+' °C';
+  let cls='ok',txt='Despejado en 30 km';
+  if(a.inn.cold>0.02){cls='tm';txt='Posible tormenta en 30 km';}
+  else if(a.out.cold>0.02){cls='al';txt='Tormenta cerca (30–100 km)';}
+  else if(a.inn.cl>0.05){cls='nb';txt='Nubes sobre la ciudad';}
+  $('satSt').className='st '+cls; $('satSt').textContent=txt;
+  $('satIn').innerHTML='<b>Dentro de 30 km:</b> nubes '+pc(a.inn.cl)+' · cima más fría '+tm(a.inn.min);
+  $('satOut').innerHTML='<b>Entre 30 y 100 km:</b> nubes '+pc(a.out.cl)+(a.out.cold>0?' · cimas de tormenta '+pc(a.out.cold):'')+' · más fría '+tm(a.out.min);
+  const first=satFrames.find(f=>f.an);
+  if(first&&first!==last){
+    const h=Math.round((last.t-first.t)/600000)/6, d=a.out.cl-first.an.out.cl, di=a.inn.cl-first.an.inn.cl;
+    $('satTr').innerHTML='<b>Tendencia ('+h.toFixed(1).replace('.',',')+' h):</b> '+
+      (di>0.05?'aumentan las nubes sobre la ciudad':di<-0.05?'disminuyen las nubes sobre la ciudad':'sobre la ciudad sin cambio')+'; alrededor '+
+      (d>0.05?'se acercan / crecen nubes':d<-0.05?'se retiran nubes':'estable')+'.';
+  } else $('satTr').textContent='Pulsa «Animar 2 h» para ver la tendencia.';
+}
+async function satLoad(anim){
+  satStop(); $('satSt').className='st nb'; $('satSt').textContent='Cargando imagen…';
+  try{
+    const layer=satMode==='ir'?SAT_IR:SAT_GC, size=satMode==='ir'?300:600;
+    if(satMode==='ir')await satColormap();
+    if(!satCoast)satCoast=await satImg(satURL('Coastlines_15m',null,600)).catch(()=>null);
+    let times=await satTimes(layer); if(!times.length)throw new Error('sin horas');
+    // la última hora anunciada a veces aún no tiene imagen (sale vacía): se descartan los cuadros vacíos
+    const one=async t=>{try{const im=await satImg(satURL(layer,isoZ(t),size)); if(satEmpty(im))return null; const fr={t,im};
+      if(satMode==='ir'){const a=satAnalyze(im); if(a.inn.n<20)return null; fr.cv=a.cv;fr.an=a;} return fr;}catch(e){return null;}};
+    let frames=[];
+    if(anim) frames=(await Promise.all(times.slice(-16).map(one))).filter(Boolean).slice(-13);
+    else for(const t of times.slice(-6).reverse()){const fr=await one(t); if(fr){frames=[fr];break;}}
+    satFrames=frames; if(!satFrames.length)throw new Error('sin imágenes recientes');
+    satIdx=satFrames.length-1; satDraw(satFrames[satIdx]); satReport();
+    if(anim&&satFrames.length>1){$('satPlay').textContent='■ Detener'; satIdx=0;
+      satPlayT=setInterval(()=>{satIdx=(satIdx+1)%(satFrames.length+3); satDraw(satFrames[Math.min(satIdx,satFrames.length-1)]);},450);}
+  }catch(e){$('satSt').className='st tm';$('satSt').textContent='No se pudo cargar la imagen satelital';$('satT').textContent=String(e.message||e);}
+}
+function satStop(){clearInterval(satPlayT);satPlayT=null;$('satPlay').textContent='▶ Animar 2 h';}
+function satOpen(on){
+  $('satPan').hidden=!on; satStop(); clearInterval(satTimer);
+  if(on){satLoad(false); satTimer=setInterval(()=>{if(!satPlayT)satLoad(false);},600000);}
+}
+function satSetMode(m){satMode=m;$('satIR').classList.toggle('on',m==='ir');$('satGC').classList.toggle('on',m==='gc');$('satLeg').style.visibility=$('satLegT').style.visibility=m==='ir'?'':'hidden';satLoad(false);}
+$('satBtn').onclick=()=>satOpen(true);
+$('satClose').onclick=()=>satOpen(false);
+$('satUpd').onclick=()=>satLoad(false);
+$('satIR').onclick=()=>satSetMode('ir');
+$('satGC').onclick=()=>satSetMode('gc');
+$('satPlay').onclick=()=>{if(satPlayT){satStop();satIdx=satFrames.length-1;satDraw(satFrames[satIdx]);}else satLoad(true);};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('satPan').hidden)satOpen(false);});
+}
+</script>
+</body>
+</html>
