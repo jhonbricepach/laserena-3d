@@ -383,7 +383,7 @@ function makeScopes(){
   cyl(0.12,0.12,0.02,dk,0.65);                                   // balcón
   cyl(0.065,0.065,0.09,lt,0.705,10);                             // linterna encendida
   cyl(0.0,0.085,0.08,rd,0.79,10);                                // techo rojo
-  g.scale.setScalar(2.0);
+  g.scale.setScalar(1.0);
   return g;
 }
 
@@ -561,6 +561,21 @@ function build(){
   wl.frustumCulled=false; world.add(wl);
   put(label('N ↑',0.55,'#ffffff'),X0+W+1.6,0.3,-7.5);
 
+  // orilla de playa al oeste (izquierda: el este queda a la derecha, como indica N ↑): arena en pendiente y mar con espuma
+  {
+    const xs=X0-DX/2, zA=-8.5, zB=6.5, D=zB-zA, zc=(zA+zB)/2, sandW=2.6, seaW=16;
+    const sg=new THREE.BufferGeometry(), y0=Math.max(0.1,(h.temperature_2m[0]+TBASE)*TS*0.12);
+    sg.setAttribute('position',new THREE.Float32BufferAttribute([xs,y0,zA, xs,y0,zB, xs-sandW,0.01,zA, xs-sandW,0.01,zB],3));
+    sg.setIndex([0,2,1, 1,2,3]); sg.computeVertexNormals();
+    put(new THREE.Mesh(sg,new THREE.MeshLambertMaterial({color:0xe3c98f,side:THREE.DoubleSide})),0,0,0);
+    const sea=new THREE.Mesh(new THREE.PlaneGeometry(seaW,D),new THREE.MeshLambertMaterial({color:0x1f5f99,transparent:true,opacity:0.85}));
+    sea.rotation.x=-Math.PI/2; put(sea,xs-sandW-seaW/2+0.4,0.0,zc);
+    foam=new THREE.Mesh(new THREE.PlaneGeometry(0.35,D),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.6,depthWrite:false}));
+    foam.rotation.x=-Math.PI/2; foam.userData.x0=xs-sandW+0.25; put(foam,foam.userData.x0,0.03,zc);
+    put(label('Océano Pacífico',0.6,'#9cd3ff'),xs-sandW-5,0.4,zc);
+    put(label('Playa',0.45,'#ffe7a8'),xs-sandW/2,0.6,zB-1);
+  }
+
   // luna: franja clara al frente mientras la luna está sobre el horizonte, con hora de salida y puesta
   {
     const h0=msOfT(h.time[0]), toX=ms=>X0+(ms-h0)/3600000*DX, xa=X0-DX/2, xb=X0+W+DX/2;
@@ -728,12 +743,12 @@ function setView(v){
   else if(prev==='dia') applyClip(false);
   document.querySelectorAll('#views button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const asp=innerWidth/innerHeight, vf=Math.tan(22.5*Math.PI/180), hf=vf*asp;
-  const fitW=narrow()?19:W+8;   // en celular se ven ~24 h para que cada hora sea legible
+  const fitW=narrow()?19:W+14;   // en celular se ven ~24 h; en PC entra también la playa a la izquierda
   const dist=Math.max((fitW/2)/hf, 9/vf);
-  const cx=narrow()?xOf(cur):0, oy=narrow()?-3.5:0;   // en celular, el gráfico sube para no quedar bajo el panel
+  const cx=narrow()?xOf(cur):-3, oy=narrow()?-3.5:0;   // en celular, el gráfico sube para no quedar bajo el panel
   if(v==='3d'){ctl.target.set(cx,2.5+oy,-1);cam.position.set(cx,2.5+oy+dist*0.72,-1+dist*0.72);}
   if(v==='frente'){ctl.target.set(cx,5.5+oy,0);cam.position.set(cx,6+oy,dist);}
-  if(v==='arriba'){const d2=Math.max((W+8)/2/hf,16/vf);ctl.target.set(0,0,-1);cam.position.set(0,d2,-0.99);}
+  if(v==='arriba'){const d2=Math.max((W+14)/2/hf,16/vf);ctl.target.set(-3,0,-1);cam.position.set(-3,d2,-0.99);}
   if(v==='auto'){
     // recorrido automático: radio que abarca todo el gráfico (en celular algo más cerca)
     autoR=Math.max((W/2+4)/hf*(narrow()?0.55:1), 9/vf)*0.9;
@@ -770,7 +785,7 @@ $('hr').addEventListener('input',e=>setHour(+e.target.value));
 document.querySelectorAll('#views button[data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
 addEventListener('keydown',e=>{if(!data)return;if(e.key==='ArrowRight')setHour(cur+1);if(e.key==='ArrowLeft')setHour(cur-1);});
 
-let windP=[], windGeo=null, layerTags=[];
+let windP=[], windGeo=null, layerTags=[], foam=null;
 const WIND_L=1.6, WIND_S=0.35;   // largo del recorrido y de cada estela
 function animWind(now){
   if(!windGeo)return;
@@ -790,6 +805,7 @@ function animWind(now){
   // el sol se dibuja sobre el gráfico, junto al cursor: sube con la elevación y se corre al este/oeste
   if(cursor)sunSpr.position.set(cursor.position.x+sunDir.x*9,13.6+Math.max(0,sunDir.y)*6,-9+sunDir.z*2);
   animWind(performance.now());
+  if(foam){const t=performance.now()/1000; foam.material.opacity=0.35+0.3*Math.sin(t*1.3); foam.position.x=foam.userData.x0-0.25+0.25*Math.sin(t*1.3);}   // olas
   if(cursor)moonSpr.position.set(cursor.position.x+moonDir.x*9,13.6+Math.max(0,moonDir.y)*6,-9.5+moonDir.z*2);
   renderer.render(scene,cam);
 })();
