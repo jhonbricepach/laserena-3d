@@ -83,7 +83,7 @@ button.on{background:#28c8ff;color:#06101e;font-weight:600}
     <span><i style="background:#7f8fb0"></i>Ráfaga</span>
     <span><i style="background:#e8e05a;opacity:.6"></i>Día</span>
     <span><i style="background:#dfe8ff"></i>Luna</span>
-    <span>Flechas: <i style="background:#4ade80"></i>&lt;10 <i style="background:#3b82f6"></i>10–15 <i style="background:#ef4444"></i>&gt;15 m/s</span>
+    <span>Viento: <i style="background:#4ade80"></i>&lt;10 <i style="background:#3b82f6"></i>10–15 <i style="background:#ef4444"></i>&gt;15 m/s</span>
   </div>
 </div>
 <div id="bot">
@@ -400,11 +400,13 @@ function tcol(t){
   for(let k=1;k<st.length;k++){ if(t<=st[k][0]){const f=(t-st[k-1][0])/(st[k][0]-st[k-1][0]);return new THREE.Color(st[k-1][1]).lerp(new THREE.Color(st[k][1]),f);} }
   return new THREE.Color(st[st.length-1][1]);
 }
-function label(txt,size,color,bg){
+function label(txt,size,color,bg,outline){
   const c=document.createElement('canvas'),g=c.getContext('2d'),f=48,fnt='600 '+f+'px system-ui,sans-serif',pad=bg?22:8;
   g.font=fnt; c.width=Math.ceil(g.measureText(txt).width)+pad*2; c.height=f+(bg?28:16);
   if(bg){g.fillStyle=bg;const r=c.height/2;g.beginPath();g.moveTo(r,0);g.arcTo(c.width,0,c.width,c.height,r);g.arcTo(c.width,c.height,0,c.height,r);g.arcTo(0,c.height,0,0,r);g.arcTo(0,0,c.width,0,r);g.fill();}
-  g.font=fnt; g.fillStyle=color||'#e8eefc'; g.textBaseline='middle'; g.fillText(txt,pad,c.height/2+2);
+  g.font=fnt; g.textBaseline='middle';
+  if(outline){g.lineWidth=7; g.lineJoin='round'; g.strokeStyle='rgba(0,0,0,0.85)'; g.strokeText(txt,pad,c.height/2+2);}   // contorno oscuro: se lee sobre cualquier color de fondo
+  g.fillStyle=color||'#e8eefc'; g.fillText(txt,pad,c.height/2+2);
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
   s.scale.set(size*c.width/c.height,size,1); return s;
 }
@@ -522,19 +524,31 @@ function build(){
   put(label('suelo',0.4,'#ffe7a8'),X0-1.6,yS,(ZT0+ZT1)/2);
   for(const km of [1,3,6,9,12]) put(label(km+' km',0.4,'#c9d3e6'),X0-1.6,yAlt(km),(ZT0+ZT1)/2);
 
-  // lluvia: nube oscura y gotas cayendo, en las horas con precipitación
+  // lluvia: UNA sola nube por día (no una por hora), centrada justo encima del faro
+  // de ese día (misma hora/posición que usa la maqueta), con una etiqueta que marca la hora
+  // exacta en que empieza y en que termina de llover ese día
   rainP=[];
-  for(let i=0;i<N;i++){
-    const p=h.precipitation[i]; if(p<0.05)continue;
-    const yTop=yAlt(2.0), yBot=Math.max(0.25,(h.temperature_2m[i]+TBASE)*TS), zc=(ZT0+ZT1)/2;
-    const b=Math.min(4,2+Math.floor(p*2));
-    for(let q=0;q<2;q++){                                   // nubarrón
+  for(const k in byDay){
+    const ii=byDay[k]; if(ii.length<6)continue;
+    const rainy=ii.filter(i=>h.precipitation[i]>=0.05); if(!rainy.length)continue;
+    let mx=ii[0]; for(const i of ii) if(h.temperature_2m[i]>h.temperature_2m[mx])mx=i;   // misma hora que usa el faro del día
+    const x0=xOf(mx), zc=(ZT0+ZT1)/2;
+    const pmax=Math.max(...rainy.map(i=>h.precipitation[i])), ptotal=rainy.reduce((s,i)=>s+h.precipitation[i],0);
+    const yTop=yAlt(2.0), yBot=Math.max(0.25,(h.temperature_2m[mx]+TBASE)*TS);
+    const b=Math.min(4,2+Math.floor(pmax*2));
+    for(let q=0;q<3;q++){                                   // nubarrón, siempre centrado en el faro
       const m=new THREE.Sprite(rmat(Math.floor(rn()*CLOUD_TEX.puff.length),b));
-      m.scale.set(2.6+p*0.8,1.7+p*0.3,1);
-      put(m,xOf(i)+(rn()-0.5)*DX*1.2,yTop+0.55+rn()*0.4,zc+(rn()-0.5)*4);
+      m.scale.set(2.8+pmax*0.8,1.8+pmax*0.3,1);
+      put(m,x0+(rn()-0.5)*DX*0.6,yTop+0.55+rn()*0.4,zc+(rn()-0.5)*2.2);
     }
-    const n=Math.min(30,8+Math.round(p*22));                // más gotas si llueve más fuerte
-    for(let q=0;q<n;q++) rainP.push({x:xOf(i)+(rn()-0.5)*DX*1.5,z:zc+(rn()-0.5)*4.2,y0:yTop,y1:yBot,ph:rn(),v:0.55+rn()*0.4});
+    const n=Math.min(40,10+Math.round(ptotal*18));          // más gotas si llueve más fuerte o más tiempo
+    for(let q=0;q<n;q++) rainP.push({x:x0+(rn()-0.5)*DX*0.9,z:zc+(rn()-0.5)*2.6,y0:yTop,y1:yBot,ph:rn(),v:0.55+rn()*0.4});
+    const h0=h.time[rainy[0]].slice(11,16), h1=h.time[rainy[rainy.length-1]].slice(11,16);
+    {
+      const lb=label('🌧 '+h0+' a '+h1+' h',0.8,'#eaf2ff','rgba(10,20,44,0.92)');
+      lb.material.depthTest=false; lb.renderOrder=20;   // siempre por encima de la nube, para que la hora se lea bien
+      put(lb,x0,yTop+1.95,zc);
+    }
   }
   rainGeo=null;
   if(rainP.length){
@@ -565,14 +579,9 @@ function build(){
   wall(h.wind_gusts_10m,ZG,0x7f8fb0,0.3);
   wall(h.wind_speed_10m,ZS,0x28c8ff,0.62);
   windP=[];
-  const cone=new THREE.ConeGeometry(0.2,0.75,12), up=new THREE.Vector3(0,1,0);
-  // verde: baja (<10 m/s) · azul: media (10–15 m/s) · rojo: sobre 15 m/s
-  const am={g:new THREE.MeshLambertMaterial({color:0x4ade80}),b:new THREE.MeshLambertMaterial({color:0x3b82f6}),r:new THREE.MeshLambertMaterial({color:0xef4444})};
+  // sin conos: la dirección del viento ya se ve en el rumbo de las estelas que corren por el cerro
   for(let i=0;i<N;i+=3){
     const th=(h.wind_direction_10m[i]+180)*Math.PI/180, ms=h.wind_speed_10m[i]/3.6;
-    const m=new THREE.Mesh(cone,ms>WIND_HI?am.r:ms>=WIND_MID?am.b:am.g);
-    m.quaternion.setFromUnitVectors(up,new THREE.Vector3(Math.sin(th),0,-Math.cos(th)));
-    put(m,xOf(i),Math.max(h.wind_gusts_10m[i],h.wind_speed_10m[i])*WS+0.8,ZA);
     // estelas que corren en la dirección del viento, más rápidas cuanto más sopla,
     const dx=Math.sin(th), dz=-Math.cos(th), col=ms>WIND_HI?[1,0.3,0.3]:ms>=WIND_MID?[0.35,0.6,1]:[0.35,0.95,0.55];
     // ...sobre el lomo de la cinta de temperatura
@@ -632,18 +641,25 @@ function build(){
   cp.rotation.y=Math.PI/2; cp.position.set(0,6.75,-1); cursor.add(cp);
   const cl=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,6.5),new THREE.Vector3(0,13.5,6.5)]),new THREE.LineBasicMaterial({color:0xffffff}));
   cursor.add(cl); world.add(cursor);
-  // nombre de cada capa, del color de la capa, pegado a la línea del cursor a la altura de la capa
+  // nombre de cada capa escrito en blanco, metido dentro de su propia tela de color, una vez por día
+  layerNames=new THREE.Group(); world.add(layerNames);
   {
-    const BG='rgba(6,16,30,0.82)', sz=0.6;
-    layerTags=[
-      ['Temperatura','#ffb37a',ZT1+0.2,i=>(h.temperature_2m[i]+TBASE)*TS+0.35],
-      ['Horas de sol','#e8e05a',-0.7,i=>1.4],
-      ['Lluvia','#8fa8ff',ZP,i=>Math.max(0.08,h.precipitation[i]*2)+2.6],
-      ['Ráfagas','#b4c0dc',ZG,i=>h.wind_gusts_10m[i]*WS+0.35],
-      ['Dirección del viento','#7ef0a8',ZA,i=>Math.max(h.wind_gusts_10m[i],h.wind_speed_10m[i])*WS+2.3],
-      ['Viento','#28c8ff',ZS,i=>h.wind_speed_10m[i]*WS+0.35],
-      ['Luna','#dfe8ff',5.35,i=>0.35]
-    ].map(([t,c,z,yf])=>{const s=label(t,sz,c,BG); s.center.set(0,0.5); s.material.depthTest=false; s.renderOrder=10; s.position.set(0.3,0,z); cursor.add(s); return {s,yf};});
+    const sz=0.68;   // mas chico que el intento anterior, con contorno oscuro para que igual se lea bien
+    const put2=(t,x,y,z,c)=>{const s=label(t,sz,c||'#ffffff',null,true); s.center.set(0.5,0.5); s.position.set(x,y,z); layerNames.add(s);};
+    const peak=(ii,arr)=>{let m=ii[0];for(const i of ii)if(arr[i]>arr[m])m=i;return m;};
+    for(const k in byDay){
+      const ii=byDay[k]; if(ii.length<6)continue;
+      const mxT=peak(ii,h.temperature_2m), tI=Math.max(ii[0],mxT-5);   // unas horas antes del pico: justo en el pico queda tapada por el faro
+      put2('temperatura',xOf(tI),(h.temperature_2m[tI]+TBASE)*TS-0.1,(ZT0+ZT1)/2,'#ff6a3a');   // minúscula, pegada a la línea de la cresta, como en la foto
+      const gI=peak(ii,h.wind_gusts_10m);
+      put2('Ráfagas',xOf(gI),h.wind_gusts_10m[gI]*WS*0.5,ZG);
+      const sI=peak(ii,h.wind_speed_10m);
+      put2('Viento',xOf(sI),h.wind_speed_10m[sI]*WS*0.5,ZS);
+      const dI=ii.find(i=>h.is_day[i]);
+      if(dI!=null) put2('Horas de sol',xOf(dI),0.5,-1);
+      const mI=ii.find(i=>moonAlt(msOfT(h.time[i]))>MOON_H0);
+      if(mI!=null) put2('Luna',xOf(mI),0.3,5.35);
+    }
   }
 }
 
@@ -817,7 +833,7 @@ $('hr').addEventListener('input',e=>setHour(+e.target.value));
 document.querySelectorAll('#views button[data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
 addEventListener('keydown',e=>{if(!data)return;if(e.key==='ArrowRight')setHour(cur+1);if(e.key==='ArrowLeft')setHour(cur-1);});
 
-let windP=[], windGeo=null, layerTags=[], foam=null, compass=null;
+let windP=[], windGeo=null, layerTags=[], foam=null, compass=null, layerNames=null;
 let rainP=[], rainGeo=null;
 const RAIN_LEN=0.65;
 function animRain(now){
