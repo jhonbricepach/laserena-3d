@@ -16,6 +16,11 @@ h1{font-size:16px;margin:0}
 #bot{position:fixed;left:0;right:0;bottom:0;padding:18px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#070b1400,#070b14f5 22%)}
 #when{font-weight:600;margin-bottom:6px;font-size:15px}
 #info{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px}
+/* la fila de probabilidad por dia: solo dice algo cuando hay algo que decir */
+#prob{font-size:12px;opacity:.85;margin-bottom:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+#prob b{font-weight:600}
+#prob .pd{background:#111a2ccc;border-radius:6px;padding:2px 7px;white-space:nowrap}
+#prob .pd i{font-style:normal;opacity:.65;margin-left:4px}
 .k{background:#111a2ccc;border-radius:8px;padding:5px 8px}
 .k b{display:block;font-size:17px;white-space:nowrap}
 .k span{font-size:11px;opacity:.7}
@@ -43,9 +48,11 @@ button.on{background:#28c8ff;color:#06101e;font-weight:600}
 #tMin{font-size:28px;font-weight:600;color:#8fb4ff;line-height:1}
 #tBig small{font-size:12px;opacity:.6;margin-left:-6px}
 #tSky{font-size:16px;margin-bottom:10px;opacity:.95}
-#tRow{display:flex;gap:8px}
+#tRow{display:flex;gap:6px;flex-wrap:wrap}
+#tRow>div{min-width:56px;padding:8px 4px}
 #tRow>div{flex:1;background:#111a2ccc;border-radius:10px;padding:8px 6px;text-align:center}
-#tRow b{display:block;font-size:19px;font-weight:700;white-space:nowrap}
+/* con cinco casillas el texto ya no cabe a 19 px en un telefono: se ajusta al ancho */
+#tRow b{display:block;font-size:clamp(13px,4.1vw,19px);font-weight:700;white-space:nowrap}
 #tRow span{font-size:11px;opacity:.65}
 #tSkip{pointer-events:auto;margin-top:12px;width:100%;background:#18243d;min-height:46px;font-size:15px}
 #tourBtn{position:fixed;z-index:14;left:10px;top:78px;display:none;
@@ -115,6 +122,7 @@ button.on{background:#28c8ff;color:#06101e;font-weight:600}
 <div id="bot">
   <div id="when">—</div>
   <div id="info"></div>
+  <div id="prob">—</div>
   <input type="range" id="hr" min="0" max="119" value="0" aria-label="Hora">
   <div id="hours" aria-label="Horas"></div>
   <div id="views"><button data-v="3d" class="on">3D</button><button data-v="frente">Frente</button><button data-v="arriba">Arriba</button><button data-v="dia">Día</button><button data-v="auto">Auto</button><button id="satBtn">Sat<span class="lg">élite</span></button></div>
@@ -144,6 +152,7 @@ button.on{background:#28c8ff;color:#06101e;font-weight:600}
     <div><b id="tG">—</b><span>ráfaga máx</span></div>
     <div><b id="tC">—</b><span>nubes</span></div>
     <div><b id="tR">—</b><span>lluvia</span></div>
+    <div><b id="tP">—</b><span id="tPl">prob.</span></div>
   </div>
   <button id="tSkip">Ver el gráfico completo ✕</button>
 </div>
@@ -160,13 +169,13 @@ const LAT=-29.907, LON=-71.254, ELEV=30;
 const CLV=[1000,975,950,925,900,850,800,700,600,500,400,300,250,200];
 const CLV_KM={1000:0.15,975:0.35,950:0.55,925:0.8,900:1.0,850:1.5,800:2.0,700:3.0,600:4.2,500:5.6,400:7.2,300:9.2,250:10.4,200:11.8};
 const API='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&elevation='+ELEV+
-  '&hourly=temperature_2m,precipitation,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day,'+
+  '&hourly=temperature_2m,precipitation,precipitation_probability,rain,showers,snowfall,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day,'+
   CLV.map(l=>'cloud_cover_'+l+'hPa').join(',')+
   '&wind_speed_unit=kmh&timezone=America%2FSantiago&past_days=1&forecast_days=5';
 // promedio de varios modelos (como hace meteoblue): ECMWF + GFS + CMA fue el que más se pareció
 // al meteograma de meteoblue (La Silla y La Serena) (máx./mín. ±1 °C, viento y ráfagas ±3 km/h)
 const MODELS=['ecmwf_ifs025','gfs_seamless','cma_grapes_global'];
-const HV=['temperature_2m','precipitation','cloud_cover_low','cloud_cover_mid','cloud_cover_high','wind_speed_10m','wind_gusts_10m','wind_direction_10m','is_day'].concat(CLV.map(l=>'cloud_cover_'+l+'hPa'));
+const HV=['temperature_2m','precipitation','precipitation_probability','rain','showers','snowfall','cloud_cover_low','cloud_cover_mid','cloud_cover_high','wind_speed_10m','wind_gusts_10m','wind_direction_10m','is_day'].concat(CLV.map(l=>'cloud_cover_'+l+'hPa'));
 // como en meteoblue: el gráfico parte unas 13 horas antes de la hora actual (se ve parte del día anterior)
 const PAST_H=13;
 function trimPast(j){
@@ -836,6 +845,14 @@ function nowIndex(){
   const i=data.hourly.time.indexOf(k); return i<0?0:i;
 }
 function card(v,l){return '<div class="k"><b>'+v+'</b><span>'+l+'</span></div>';}
+// Que caeria: la nieve manda sobre todo, y entre agua liquida se distingue el chubasco
+// (celda convectiva, corto y fuerte) de la lluvia pareja. Open-Meteo los entrega por separado.
+function tipoPrec(nieve,chub,lluv){
+  if(nieve>0.02) return 'nieve';
+  if(chub>lluv&&chub>0.02) return 'chubascos';
+  if(lluv>0.02||chub>0.02) return 'lluvia';
+  return 'precipitación';
+}
 function setHour(i,move){
   const h=data.hourly; i=Math.max(0,Math.min(N-1,i));
   cur=i; $('hr').value=i; cursor.position.x=xOf(i);
@@ -861,6 +878,9 @@ function setHour(i,move){
     card(RUMBO[Math.round(dir/22.5)%16]+' '+Math.round(dir)+'°','Dirección (desde)')+
     card(Math.round(h.cloud_cover_low[i])+'/'+Math.round(h.cloud_cover_mid[i])+'/'+Math.round(h.cloud_cover_high[i])+'%','Nubes baja/media/alta')+
     card(h.precipitation[i].toFixed(1)+' mm','Lluvia')+
+    (h.precipitation_probability[i]>=1
+      ? card(Math.round(h.precipitation_probability[i])+'%','Prob. '+tipoPrec(h.snowfall[i],h.showers[i],h.rain[i]))
+      : '')+
     card(mi.phase,mi.phaseL)+
     card(mi.when,'Luna · '+mi.whenL);
 }
@@ -971,6 +991,7 @@ async function load(first){
     else if(narrow())$('tourBtn').style.display='block';
     const n=new Date();
     $('upd').textContent='30 m · actualizado '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+(multi?' · promedio ECMWF+GFS+CMA':' · modelo Open-Meteo');
+    probPanel();
     msg.hidden=true;
   }catch(e){
     if(first||!data){msg.hidden=false;msg.textContent='No se pudo obtener el pronóstico ('+e.message+'). Reintentando en 1 minuto…';setTimeout(()=>load(true),60000);}
@@ -1064,8 +1085,21 @@ function tourData(){
       w:Math.max(...ii.map(i=>h.wind_speed_10m[i])), g:Math.max(...ii.map(i=>h.wind_gusts_10m[i])),
       c:nub.reduce((a,b)=>a+b,0)/nub.length,
       r:ii.reduce((a,i)=>a+h.precipitation[i],0),
+      p:Math.max(...ii.map(i=>h.precipitation_probability[i]||0)),
+      tipo:tipoPrec(ii.reduce((a,i)=>a+h.snowfall[i],0),ii.reduce((a,i)=>a+h.showers[i],0),ii.reduce((a,i)=>a+h.rain[i],0)),
       mid:ii[Math.min(13,ii.length-1)]};
   });
+}
+// Los 5 dias de un vistazo: solo se nombran los que tienen alguna probabilidad.
+function probPanel(){
+  if(!data){return;}
+  const ds=tourData().filter(d=>d.p>=1);
+  if(!ds.length){ $('prob').innerHTML='<span class="pd">Sin probabilidad de precipitación en 5 días</span>'; return; }
+  $('prob').innerHTML='<b>Prob. 5 días:</b>'+ds.map(d=>{
+    const dt=dayOf(d.k+'T12:00'), col=d.p>=60?'#ef4444':d.p>=30?'#3b82f6':'#4ade80';
+    return '<span class="pd">'+DIAS[dt.getDay()]+' '+dt.getDate()+
+      ' <b style="color:'+col+'">'+Math.round(d.p)+'%</b><i>'+d.tipo+'</i></span>';
+  }).join('');
 }
 function tourPanel(d){
   const dt=dayOf(d.k+'T12:00'), ms=d.w/3.6, mg=d.g/3.6;
@@ -1074,11 +1108,14 @@ function tourPanel(d){
   $('tMax').textContent=Math.round(d.max)+'°'; $('tMin').textContent=Math.round(d.min)+'°';
   const cielo=d.c<15?'Despejado':d.c<40?'Algo nublado':d.c<70?'Parcial nublado':'Nublado';
   const viento=ms>WIND_HI?' · viento fuerte':ms>=WIND_MID?' · viento moderado':'';
-  $('tSky').textContent=cielo+(d.r>=0.2?' · lluvia '+d.r.toFixed(1)+' mm':'')+viento;
+  $('tSky').textContent=cielo+(d.r>=0.2?' · '+d.tipo+' '+d.r.toFixed(1)+' mm':'')+viento;
   $('tW').textContent=Math.round(d.w)+' km/h'; $('tG').textContent=Math.round(d.g)+' km/h';
   $('tW').style.color=ms>WIND_HI?'#ef4444':ms>=WIND_MID?'#3b82f6':'#4ade80';
   $('tG').style.color=mg>WIND_HI?'#ef4444':mg>=WIND_MID?'#3b82f6':'#4ade80';
   $('tC').textContent=Math.round(d.c)+'%'; $('tR').textContent=d.r.toFixed(1)+' mm';
+  $('tP').textContent=d.p>=1?Math.round(d.p)+'%':'—';
+  $('tPl').textContent=d.p>=1?'prob. '+d.tipo:'sin probabilidad';
+  $('tP').style.color=d.p>=60?'#ef4444':d.p>=30?'#3b82f6':'#4ade80';
 }
 function tourStep(k){
   if(k>=tour.days.length){tourEnd();return;}
