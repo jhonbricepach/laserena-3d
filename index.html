@@ -723,6 +723,10 @@ function iconosVivos(c,t){
 const gra=$('grafico'), gc=gra.getContext('2d'), scr=$('scroll');
 const eje=$('eje'), ec=eje.getContext('2d');
 let PH=10, GW=0, GH=0, DPR=1;
+// En el celular todo el grafico se muestra al 78%: cabe casi un dia entero en la pantalla.
+// Solo cambia el tamaño en que se ve; las cuentas del dibujo siguen iguales.
+const CHICA=matchMedia('(max-width:600px), (max-height:500px) and (pointer:coarse)');
+let Z=1;
 const ML=54, MR=46;
 const YSOL=36, YLUNA=55;   // las dos franjas de arriba
 const F={cab:66, ico:66, temp:280, ejeA:24, prec:200, mar:58, hueco:14, vien:112, ejeB:22};
@@ -733,7 +737,8 @@ let curva=[];             // la curva de temperatura, punto a punto en pantalla
 
 function mideGrafico(){
   if(!D)return;
-  const libre=Math.max(320, scr.clientWidth);
+  Z=CHICA.matches?.78:1;
+  const libre=Math.max(320, scr.clientWidth/Z);
   // Cada hora lleva su numero. En pantalla ancha caben todas; si no, se arrastra de lado.
   PH=(libre-ML-MR)/D.n; if(PH<12.6)PH=18;
   GW=Math.round(ML+MR+PH*D.n);
@@ -741,10 +746,10 @@ function mideGrafico(){
   yTemp=F.cab; yPrec=yTemp+F.temp+F.ejeA; yVien=yPrec+F.prec+F.mar+F.hueco;
   DPR=Math.min(2,window.devicePixelRatio||1);
   gra.width=Math.round(GW*DPR); gra.height=Math.round(GH*DPR);
-  gra.style.width=GW+'px'; gra.style.height=GH+'px';
+  gra.style.width=GW*Z+'px'; gra.style.height=GH*Z+'px';
   gc.setTransform(DPR,0,0,DPR,0,0);
   eje.width=Math.round(ML*DPR); eje.height=Math.round(GH*DPR);
-  eje.style.width=ML+'px'; eje.style.height=GH+'px';
+  eje.style.width=ML*Z+'px'; eje.style.height=GH*Z+'px';
   ec.setTransform(DPR,0,0,DPR,0,0);
   if(!D.luna)D.luna=pasosLuna(D.utc[0]-26*3600000,D.utc[D.n-1]+26*3600000);
   calculaEscalas(); tablaNubes(); armaBloques();
@@ -758,7 +763,7 @@ function numerosGrados(c,x,lado){
   c.save(); c.textAlign=lado; c.textBaseline='middle';
   for(let v=Math.ceil(esc.tmin/paso)*paso;esc.yT(v)>yTemp+5;v+=paso){
     const cinco=v%5===0;
-    c.fillStyle=cinco?K.tinta:K.suave; c.font=(cinco?'700 11px':'10px')+' system-ui,sans-serif';
+    c.fillStyle=cinco?K.tinta:K.suave; c.font=(Z<1?(cinco?'700 12px':'11.5px'):cinco?'700 11px':'10px')+' system-ui,sans-serif';
     c.fillText(v,x,esc.yT(v));
   }
   c.restore();
@@ -883,7 +888,7 @@ function cabecera(c){
     const x0=Math.max(ML,i?X(i):ML), x1=Math.min(GW-MR,X(j));
     const finde=f.getDay()===0||f.getDay()===6, nom=DIAS[f.getDay()];
     // En el celular un dia no cabe entero: se repite el nombre para que siempre quede a la vista
-    for(const u of scr.clientWidth<600&&x1-x0>240?[.25,.75]:[.5]){
+    for(const u of CHICA.matches&&x1-x0>scr.clientWidth/Z?[.25,.75]:[.5]){
       const x=x0+(x1-x0)*u;
       c.fillStyle=finde?K.finde:K.tinta; c.font='600 13px system-ui,sans-serif';
       c.fillText(nom.charAt(0).toUpperCase()+nom.slice(1), x, 1);
@@ -1370,7 +1375,7 @@ function pintaGrafico(t){
   if(!D||!quieto)return;
   gc.setTransform(1,0,0,1,0,0);
   // Solo se repinta el tramo que se ve, con margen para cuando se arrastra
-  vis0=Math.max(0,scr.scrollLeft-200); vis1=Math.min(GW,scr.scrollLeft+scr.clientWidth+200);
+  vis0=Math.max(0,scr.scrollLeft/Z-200); vis1=Math.min(GW,(scr.scrollLeft+scr.clientWidth)/Z+200);
   const sx=Math.floor(vis0*DPR), sw=Math.min(quieto.width-sx,Math.ceil((vis1-vis0)*DPR)+1);
   gc.drawImage(quieto,sx,0,sw,quieto.height,sx,0,sw,quieto.height);
   gc.setTransform(DPR,0,0,DPR,0,0);
@@ -1837,7 +1842,7 @@ function satFlecha(c,lado){
 
 gra.addEventListener('pointermove',function(e){
   const r=gra.getBoundingClientRect();
-  cursorX=e.clientX-r.left;
+  cursorX=(e.clientX-r.left)/Z;
   pintaLectura(Math.round((cursorX-ML)/PH-0.5));
 });
 gra.addEventListener('pointerleave',function(){ cursorX=null; pintaLectura(null); });
@@ -1897,7 +1902,7 @@ function bucle(t){
   $('pie').textContent='30 m · actualizado '+dosd(f.getHours())+':'+dosd(f.getMinutes())+
                        ' · promedio ECMWF+GFS+CMA';
   pintaLectura(null);
-  scr.scrollLeft=Math.max(0, X(iAhora)-scr.clientWidth*0.3);   // deja "ahora" a la vista
+  scr.scrollLeft=Math.max(0, X(iAhora)*Z-scr.clientWidth*0.3);   // deja "ahora" a la vista
   esoTick(); setInterval(esoTick,300000);
   // La imagen del satelite pesa unos 4 MB: no se baja hasta que el pie de la pagina
   // asoma en pantalla, para no gastarselos a quien solo mira el meteograma y cierra.
