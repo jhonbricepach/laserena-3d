@@ -64,6 +64,9 @@
   #satCaja{flex:1 1 100%}              /* a todo el ancho: foto y pronostico lado a lado */
   .satfila{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
   .satfoto{flex:0 1 320px;min-width:0}
+  #satHD{display:block;width:100%;max-width:320px;margin:8px 0 0;padding:10px 14px;border:1px solid var(--borde);border-radius:10px;
+    background:var(--tarjeta);color:var(--tinta);font:600 13px system-ui,sans-serif;cursor:pointer}
+  #satHD:disabled{cursor:default;opacity:.75}
   #llega{flex:1 1 260px;min-width:0;max-width:460px}
   #llega h3{margin:0 0 6px;font-size:15px;font-weight:650}
   #llega p{margin:0 0 10px}
@@ -115,7 +118,8 @@
     <h2>Satélite</h2>
     <div class="satfila">
       <div class="satfoto">
-        <canvas id="sat" width="320" height="320"></canvas>
+        <canvas id="sat" width="640" height="640"></canvas>
+        <button id="satHD" type="button">Ver más nítida</button>
         <p class="fuentep" id="satT"></p>
       </div>
       <div id="llega" hidden>
@@ -1513,7 +1517,7 @@ const NOAA_CC=472.9, NOAA_CR=-329.8, NOAA_PX=0.000112;
 const REQ=6378137, RPOL=6356752.31414, SATH=42164160;
 const SAT_DLAT=1.0, SAT_DLON=1.0/Math.cos(LAT*Math.PI/180);   // recuadro de ~222 km de lado
 const SAT_BOX=[LAT-SAT_DLAT,LON-SAT_DLON,LAT+SAT_DLAT,LON+SAT_DLON];
-const SAT_N=300;                                         // resolucion a la que se endereza
+const SAT_N=300, SAT_NHD=640;                                         // resolucion a la que se endereza
 
 // De latitud y longitud a los dos angulos de barrido del satelite (formulas del GOES-R
 // PUG). Devuelve null si el punto cae al otro lado del globo, donde el satelite no ve.
@@ -1528,13 +1532,23 @@ function geoScan(lat,lon){
 // Endereza el recorte del satelite al cuadrado de latitud y longitud del recuadro,
 // interpolando entre pixeles vecinos para que no quede a cuadros.
 function satWarp(im,n){
-  const f=im.naturalWidth/NOAA_W0, sw=im.naturalWidth, sh=Math.round(NOAA_H0*f);
+  const f=im.naturalWidth/NOAA_W0, pr=NOAA_PX/f;
+  // Solo se copia el pedazo que hace falta: la foto nitida entera (7200 px) no cabe en la
+  // memoria de muchos celulares
+  let ax=1e9,ay=1e9,bx=0,by=0;
+  for(let k=0;k<=20;k++)for(let e=0;e<=20;e++){
+    const s=geoScan(SAT_BOX[0]+k/10*SAT_DLAT,SAT_BOX[1]+e/10*SAT_DLON); if(!s)continue;
+    const x=NOAA_CC*f+s.x/pr, y=NOAA_CR*f-s.y/pr;
+    ax=Math.min(ax,x); bx=Math.max(bx,x); ay=Math.min(ay,y); by=Math.max(by,y);
+  }
+  ax=Math.max(0,Math.floor(ax)-2); ay=Math.max(0,Math.floor(ay)-2);
+  const sw=Math.min(im.naturalWidth-ax,Math.ceil(bx)+3-ax), sh=Math.min(Math.round(NOAA_H0*f)-ay,Math.ceil(by)+3-ay);
   const sc=document.createElement('canvas'); sc.width=sw; sc.height=sh;
-  const sg=sc.getContext('2d',{willReadFrequently:true}); sg.drawImage(im,0,0);
+  const sg=sc.getContext('2d',{willReadFrequently:true}); sg.drawImage(im,ax,ay,sw,sh,0,0,sw,sh);
   const src=sg.getImageData(0,0,sw,sh).data;
   const out=document.createElement('canvas'); out.width=out.height=n;
   const og=out.getContext('2d'), od=og.createImageData(n,n), o=od.data;
-  const cc2=NOAA_CC*f, cr2=NOAA_CR*f, pr=NOAA_PX/f;
+  const cc2=NOAA_CC*f-ax, cr2=NOAA_CR*f-ay;
   for(let j=0;j<n;j++){
     const lat=SAT_BOX[2]-(j+0.5)/n*2*SAT_DLAT;
     for(let i=0;i<n;i++){
@@ -1603,7 +1617,7 @@ async function satCargar(){
   }
   return null;
 }
-let satFoto=null;
+let satFoto=null, satNormal=null, satNitida=null, satHora=0, satBajando=false;
 function satDibuja(){
   if(!satFoto)return;
   const lado=satCv.width;
@@ -1612,17 +1626,50 @@ function satDibuja(){
   sc2.drawImage(satFoto,0,0,lado,lado);
   satFlecha(sc2,lado); satCirculos(sc2,lado);
 }
-async function satTick(){
-  const r=await satCargar();
-  if(!r){ $('satCaja').hidden=true; return; }
-  satFoto=satWarp(r.im,SAT_N); satDibuja();
-  const local=new Date(r.t), min=Math.round((Date.now()-r.t.getTime())/60000);
+function satPie(){
+  const local=new Date(satHora), min=Math.round((Date.now()-satHora)/60000);
   $('satT').textContent='GOES-19 · '+dosd(local.getHours())+':'+dosd(local.getMinutes())+
     ' h (hace '+min+' min) · 222 km de lado. Color real de día; de noche el satélite '+
     'cambia solo a infrarrojo y se ven las nubes y las luces de los pueblos. '+
     'Imagen de NOAA/NESDIS (STAR), enderezada aquí al recuadro de La Serena.';
+}
+async function satTick(){
+  if(satBajando)return;
+  const r=await satCargar();
+  if(satBajando)return;                    // no cambiar la foto a mitad de la descarga
+  if(!r){ if(!satFoto)$('satCaja').hidden=true; return; }
+  if(r.t.getTime()!==satHora){             // foto nueva: se vuelve a la liviana
+    satHora=r.t.getTime(); satNormal=satFoto=satWarp(r.im,SAT_N); satNitida=null;
+    satBot.textContent=SAT_VER; satDibuja();
+  }
+  satPie();
   $('satCaja').hidden=false;
 }
+// La foto nitida es la misma, al doble de resolucion, pero pesa de 9 a 14 MB: se baja solo
+// si se toca el boton, y otro toque vuelve a la liviana sin bajar nada.
+const satBot=$('satHD'), SAT_VER='Ver más nítida (unos 10 MB)', SAT_VOLVER='Volver a la foto liviana';
+satBot.textContent=SAT_VER;
+async function satBaja(url,avisa){
+  const r=await fetch(url); if(!r.ok)throw new Error(r.status);
+  const total=+r.headers.get('content-length')||0, lee=r.body.getReader(), partes=[]; let van=0;
+  for(;;){ const q=await lee.read(); if(q.done)break; partes.push(q.value); van+=q.value.length; if(total)avisa(van/total); }
+  const u=URL.createObjectURL(new Blob(partes,{type:'image/jpeg'}));
+  try{ return await satImg(u); }finally{ URL.revokeObjectURL(u); }
+}
+satBot.addEventListener('click',async function(){
+  if(satBajando||!satNormal)return;
+  if(satFoto===satNitida){ satFoto=satNormal; satBot.textContent=SAT_VER; satDibuja(); return; }
+  if(!satNitida){
+    satBajando=true; satBot.disabled=true; satBot.textContent='Bajando la foto nítida…';
+    try{
+      const im=await satBaja(NOAA+satStamp(new Date(satHora))+'_GOES19-ABI-ssa-GEOCOLOR-7200x4320.jpg',
+        q=>{ satBot.textContent='Bajando la foto nítida… '+Math.round(q*100)+' %'; });
+      satNitida=satWarp(im,SAT_NHD);
+    }catch(e){ satBot.textContent='No se pudo bajar. Toca para reintentar'; return; }
+    finally{ satBajando=false; satBot.disabled=false; }
+  }
+  satFoto=satNitida; satBot.textContent=SAT_VOLVER; satDibuja();
+});
 
 /* ---------- ¿llegan nubes a La Serena? ---------- */
 
@@ -1813,13 +1860,13 @@ function pintaLlegada(){
 // La flecha sobre la foto: por donde vienen, apuntando al circulo de la ciudad
 function satFlecha(c,lado){
   const r=LLEGA; if(!r||!r.rumbo)return;
-  const ux=r.vx/r.vel, uy=r.vy/r.vel, a=lado*.45, b=lado*.19;
+  const ux=r.vx/r.vel, uy=r.vy/r.vel, a=lado*.45, b=lado*.19, q=lado/320, g=13*q, h=8*q;
   c.save(); c.translate(lado/2,lado/2); c.lineCap='round'; c.lineJoin='round';
   for(const [col,w] of [['rgba(0,0,0,.55)',7],['#35c8ff',3.5]]){
-    c.strokeStyle=col; c.lineWidth=w; c.beginPath();
+    c.strokeStyle=col; c.lineWidth=w*q; c.beginPath();
     c.moveTo(-ux*a,-uy*a); c.lineTo(-ux*b,-uy*b);
-    c.moveTo(-ux*(b+13)-uy*8,-uy*(b+13)+ux*8); c.lineTo(-ux*b,-uy*b);
-    c.lineTo(-ux*(b+13)+uy*8,-uy*(b+13)-ux*8); c.stroke();
+    c.moveTo(-ux*(b+g)-uy*h,-uy*(b+g)+ux*h); c.lineTo(-ux*b,-uy*b);
+    c.lineTo(-ux*(b+g)+uy*h,-uy*(b+g)-ux*h); c.stroke();
   }
   c.restore();
 }
