@@ -716,7 +716,7 @@ let PH=10, GW=0, GH=0, DPR=1;
 // En el celular todo el grafico se muestra al 78%: cabe casi un dia entero en la pantalla.
 // Solo cambia el tamaño en que se ve; las cuentas del dibujo siguen iguales.
 const CHICA=matchMedia('(max-width:600px), (max-height:500px) and (pointer:coarse)');
-let Z=1;
+let Z=1, DOSF=false;                     // DOSF: las horas en dos filas
 const ML=54, MR=46;
 const YSOL=36, YLUNA=55;   // las dos franjas de arriba
 const F={cab:66, ico:66, temp:280, ejeA:24, prec:200, mar:58, hueco:14, vien:112, ejeB:22};
@@ -729,8 +729,10 @@ function mideGrafico(){
   if(!D)return;
   Z=CHICA.matches?.78:1;
   const libre=Math.max(320, scr.clientWidth/Z);
-  // Cada hora lleva su numero. En pantalla ancha caben todas; si no, se arrastra de lado.
-  PH=(libre-ML-MR)/D.n; if(PH<12.6)PH=18;
+  // Cada hora lleva su numero. En un PC caben siempre todos los dias, sin arrastrar; si la
+  // ventana es angosta, las horas van en dos filas. En celular y tablet se arrastra de lado.
+  PH=(libre-ML-MR)/D.n; if(CHICA.matches||PH<8.4)PH=18;
+  DOSF=PH<11.5; F.ejeA=DOSF?35:24; F.ejeB=DOSF?33:22;
   GW=Math.round(ML+MR+PH*D.n);
   GH=F.cab+F.temp+F.ejeA+F.prec+F.mar+F.hueco+F.vien+F.ejeB;
   yTemp=F.cab; yPrec=yTemp+F.temp+F.ejeA; yVien=yPrec+F.prec+F.mar+F.hueco;
@@ -897,12 +899,12 @@ function ejeHoras(c,y){
     const x=Math.round(X(i))+.5; c.moveTo(x,y); c.lineTo(x,y+(hv(i).getHours()%3?2.5:5));
   }
   c.stroke();
-  const letra=Math.min(12,PH*.73).toFixed(1)+'px system-ui,sans-serif';
+  const letra=(DOSF?10.5:Math.min(12,PH*.75)).toFixed(1)+'px system-ui,sans-serif';
   c.textAlign='center'; c.textBaseline='middle';
   for(let i=0;i<D.n;i++){
     const h=hv(i).getHours();
     c.fillStyle=h?K.horas:K.tinta; c.font=(h?'':'700 ')+letra;
-    c.fillText(dosd(h),X(i),y+12);
+    c.fillText(dosd(h),X(i),y+12+(DOSF&&h%2?11:0));
   }
 }
 // Bandas de color parejo, cada una con sus grados: azules bajo cero, verdes del oscuro al
@@ -969,8 +971,8 @@ function panelTemp(c){
       if(v>hi){hi=v;xi=k;} if(v<lo){lo=v;xl=k;} }
     c.textAlign='center';
     if(hi>-999){ c.fillStyle=OSC?'#fff':'#000';
-      if(OSC){ c.strokeStyle='rgba(0,0,0,.6)'; c.lineWidth=3; c.strokeText(Math.round(hi), X(xi), esc.yT(hi)+25); }
-      c.fillText(Math.round(hi), X(xi), esc.yT(hi)+25); }
+      if(OSC){ c.strokeStyle='rgba(0,0,0,.6)'; c.lineWidth=3; c.strokeText(Math.round(hi), Math.max(ML+14,X(xi)), esc.yT(hi)+25); }
+      c.fillText(Math.round(hi), Math.max(ML+14,X(xi)), esc.yT(hi)+25); }
     const xm=Math.max(ML+14,X(xl)), choca=(xl===j-1&&j<n&&T[j]<=lo)||(ant!=null&&xm-ant<30);   // si sigue bajando, la minima es del otro dia
     ant=lo<999&&!choca?xm:ant;
     if(lo<999&&!choca){  c.strokeStyle='rgba(255,255,255,.75)'; c.lineWidth=3;
@@ -1207,7 +1209,7 @@ const colorViento=(v,noche)=>v<20?(noche?'#b9cbe6':'#5a7d9a'):v<40?(noche?'#7cc4
 
 function flechas(c,t){
   const Dir=D.h.wind_direction_10m; if(!Dir)return;
-  const paso=PH>=17?2:(PH>=10?3:6), y=yVien+13;
+  const paso=PH>=17?2:3, y=yVien+13;
   for(let i=0;i<D.n;i+=paso){
     const d=Dir[i]; if(d==null||X(i)<vis0-20||X(i)>vis1+20)continue;
     const v=(D.h.wind_speed_10m&&D.h.wind_speed_10m[i])||0, w=Math.min(1,v/50);
