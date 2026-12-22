@@ -1342,10 +1342,12 @@ function lineaAhora(c,t){
   const x=X(iAhora)+(f.getMinutes()/60)*PH;      // interpolada, para que avance de verdad
   const p=0.55+0.45*Math.sin(t/650);
   c.save();
-  // borde claro y raya roja continua: se distingue de dia, de noche y sobre las nubes
+  // borde claro y raya roja gruesa a trazos: se distingue de dia, de noche y sobre las nubes
   c.beginPath(); c.moveTo(x,F.cab); c.lineTo(x,yVien+F.vien);
+  c.setLineDash([11,8]);
   c.strokeStyle='rgba(255,255,255,.8)'; c.lineWidth=6; c.stroke();
-  c.strokeStyle='#e8200c'; c.lineWidth=3.5; c.stroke();
+  c.strokeStyle='#e8200c'; c.lineWidth=4; c.stroke();
+  c.setLineDash([]);
   c.beginPath(); c.arc(x,F.cab,5.5+p*1.5,0,7);
   c.fillStyle='#e8200c'; c.fill(); c.strokeStyle='#fff'; c.lineWidth=1.8; c.stroke();
   if(puntoMedido){
