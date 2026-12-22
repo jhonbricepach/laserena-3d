@@ -957,7 +957,9 @@ function panelTemp(c){
   c.strokeStyle='#ff4a0a'; c.lineWidth=3.6; c.lineJoin='round'; c.lineCap='round'; c.stroke();
   c.restore();
 
+  puntoMedido=null;
   if(D.eso!=null){               // lo que marca ahora el termometro del aeropuerto
+    puntoMedido=[X(D.eso),esc.yT(medida.v)];
     c.beginPath(); c.arc(X(D.eso),esc.yT(medida.v),5,0,7);
     c.fillStyle='#fff'; c.fill(); c.strokeStyle='#c62b00'; c.lineWidth=2.5; c.stroke();
   }
@@ -1334,16 +1336,22 @@ function brillo(c,t){
   }
   c.restore();
 }
+let puntoMedido=null;                    // para repasarlo encima de la raya roja
 function lineaAhora(c,t){
   const f=new Date();
   const x=X(iAhora)+(f.getMinutes()/60)*PH;      // interpolada, para que avance de verdad
   const p=0.55+0.45*Math.sin(t/650);
   c.save();
-  c.strokeStyle='rgba(226,58,30,'+(0.45+0.35*p).toFixed(3)+')'; c.lineWidth=1.6;
-  c.setLineDash([5,4]);
-  c.beginPath(); c.moveTo(x,F.cab); c.lineTo(x,yVien+F.vien); c.stroke();
-  c.setLineDash([]);
-  c.fillStyle='#e23a1e'; c.beginPath(); c.arc(x,F.cab,3+p*1.2,0,7); c.fill();
+  // borde claro y raya roja continua: se distingue de dia, de noche y sobre las nubes
+  c.beginPath(); c.moveTo(x,F.cab); c.lineTo(x,yVien+F.vien);
+  c.strokeStyle='rgba(255,255,255,.8)'; c.lineWidth=6; c.stroke();
+  c.strokeStyle='#e8200c'; c.lineWidth=3.5; c.stroke();
+  c.beginPath(); c.arc(x,F.cab,5.5+p*1.5,0,7);
+  c.fillStyle='#e8200c'; c.fill(); c.strokeStyle='#fff'; c.lineWidth=1.8; c.stroke();
+  if(puntoMedido){
+    c.beginPath(); c.arc(puntoMedido[0],puntoMedido[1],5.5,0,7);
+    c.fillStyle='#fff'; c.fill(); c.strokeStyle='#c62b00'; c.lineWidth=2.5; c.stroke();
+  }
   c.restore();
 }
 let cursorX=null;
