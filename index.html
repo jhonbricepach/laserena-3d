@@ -725,7 +725,7 @@ const eje=$('eje'), ec=eje.getContext('2d');
 let PH=10, GW=0, GH=0, DPR=1;
 const ML=54, MR=46;
 const YSOL=36, YLUNA=55;   // las dos franjas de arriba
-const F={cab:66, ico:66, temp:240, ejeA:42, prec:200, mar:58, hueco:14, vien:112, ejeB:22};
+const F={cab:66, ico:66, temp:280, ejeA:24, prec:200, mar:58, hueco:14, vien:112, ejeB:22};
 let yTemp, yPrec, yVien;
 let quieto=null;          // el dibujo fijo, hecho una sola vez
 let esc={};
@@ -751,6 +751,18 @@ function mideGrafico(){
   quieto=null;
 }
 
+// Todos los grados, uno por uno; si el rango es muy grande y se pisarian, de dos en dos.
+// Los multiplos de 5, que llevan raya, van mas marcados.
+function numerosGrados(c,x,lado){
+  const alto=esc.yT(0)-esc.yT(1), paso=alto>=9?1:alto>=4.6?2:5;
+  c.save(); c.textAlign=lado; c.textBaseline='middle';
+  for(let v=Math.ceil(esc.tmin/paso)*paso;esc.yT(v)>yTemp+5;v+=paso){
+    const cinco=v%5===0;
+    c.fillStyle=cinco?K.tinta:K.suave; c.font=(cinco?'700 11px':'10px')+' system-ui,sans-serif';
+    c.fillText(v,x,esc.yT(v));
+  }
+  c.restore();
+}
 // La columna de la izquierda: tapa el margen del grafico y vuelve a poner los numeros,
 // para que sigan a la vista por mucho que se corra el meteograma.
 function dibujaEje(){
@@ -758,7 +770,7 @@ function dibujaEje(){
   ec.fillStyle=K.papel; ec.fillRect(0,0,ML,GH);
   ec.font='11px system-ui,sans-serif'; ec.textBaseline='middle'; ec.textAlign='right';
   ec.fillStyle=K.suave;
-  for(let v=Math.ceil(esc.tmin/5)*5;esc.yT(v)>yTemp+7;v+=5) ec.fillText(v, ML-7, esc.yT(v));
+  numerosGrados(ec,ML-7,'right');
   for(let k=0;k<=NA;k++) ec.fillText(String(Math.round(esc.pmax*k/NA*100)/100), ML-7,
                                      yPrec+F.prec*(1-k/NA));
   for(let k=0;k<=4;k++) ec.fillText(String(Math.round(esc.vmax*k/4)), ML-7, esc.yV(esc.vmax*k/4));
@@ -766,7 +778,7 @@ function dibujaEje(){
     ec.save(); ec.translate(15,r[0]); ec.rotate(-Math.PI/2);
     ec.textAlign='center'; ec.fillText(r[1],0,0); ec.restore();
   }
-  ec.textAlign='right'; ec.fillText('hora',ML-7,yTemp+F.temp+12); ec.fillText('°C',ML-7,yTemp+F.temp+28);
+  ec.textAlign='right'; ec.fillText('hora',ML-7,yTemp+F.temp+12);
   ec.fillText('sol',ML-7,YSOL); ec.fillText('luna',ML-7,YLUNA);
   ec.strokeStyle=K.borde; ec.lineWidth=1;
   ec.beginPath(); ec.moveTo(ML-.5,0); ec.lineTo(ML-.5,GH); ec.stroke();
@@ -882,8 +894,8 @@ function cabecera(c){
   }
 }
 // Todas las horas con su numero, en el centro de su columna: el «00» queda justo sobre la
-// raya que parte los dias. Bajo la curva va ademas la temperatura de cada hora.
-function ejeHoras(c,y,T){
+// raya que parte los dias.
+function ejeHoras(c,y){
   c.strokeStyle=K.marcas; c.lineWidth=1;
   c.beginPath();
   for(let i=0;i<D.n;i++){
@@ -896,7 +908,6 @@ function ejeHoras(c,y,T){
     const h=hv(i).getHours();
     c.fillStyle=h?K.horas:K.tinta; c.font=(h?'':'700 ')+letra;
     c.fillText(dosd(h),X(i),y+12);
-    if(T&&T[i]!=null){ c.fillStyle=OSC?'#ff9d73':'#c43300'; c.font=(PH<16?'':'600 ')+letra; c.fillText(Math.round(T[i]),X(i),y+28); }
   }
 }
 // Bandas de color parejo, cada una con sus grados: azules bajo cero, verdes del oscuro al
@@ -939,10 +950,8 @@ function panelTemp(c){
   for(let v=Math.ceil(esc.tmin/5)*5;esc.yT(v)>yTemp+7;v+=5){
     const y=Math.round(esc.yT(v))+.5;
     c.beginPath(); c.moveTo(ML,y); c.lineTo(GW-MR,y); c.stroke();
-    c.fillStyle=K.suave; c.font='11px system-ui,sans-serif'; c.textBaseline='middle';
-    c.textAlign='right'; c.fillText(v, ML-7, y);
-    c.textAlign='left';  c.fillText(v, GW-MR+7, y);
   }
+  numerosGrados(c,ML-7,'right'); numerosGrados(c,GW-MR+7,'left');
   c.beginPath();
   val.forEach((q,k)=>k?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));
   c.save(); c.shadowColor='rgba(70,20,10,.35)'; c.shadowBlur=3*DPR; c.shadowOffsetY=1.5*DPR;
@@ -1186,7 +1195,7 @@ function dibujaQuieto(){
   off.width=gra.width; off.height=gra.height;
   const c=off.getContext('2d'); c.setTransform(DPR,0,0,DPR,0,0);
   c.fillStyle=K.papel; c.fillRect(0,0,GW,GH);
-  bandas(c); cabecera(c); franjaSol(c); franjaLuna(c); panelTemp(c); ejeHoras(c,yTemp+F.temp,D.h.temperature_2m);
+  bandas(c); cabecera(c); franjaSol(c); franjaLuna(c); panelTemp(c); ejeHoras(c,yTemp+F.temp);
   panelPrec(c); panelViento(c); ejeHoras(c,yVien+F.vien);
   c.strokeStyle=K.marco; c.lineWidth=1;
   c.strokeRect(ML+.5, yTemp+.5,   GW-ML-MR-1, F.temp-1);
